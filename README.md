@@ -69,7 +69,7 @@ The project's focus is a stable, configurable, server-authoritative prototype. I
 
 - **Direct JAR download:** [`perfect-parry-0.1.0+1.21.1.jar`](https://github.com/FoxenStudio/Perfect-Parry/releases/download/v0.1.0/perfect-parry-0.1.0+1.21.1.jar)
 - **Release page and notes:** <https://github.com/FoxenStudio/Perfect-Parry/releases/tag/v0.1.0>
-- **SHA-256:** `f96e1ec79e0a4a125fd9f5431df6f3f30c53a14cca6466b28075439943ee6aac`
+- **SHA-256:** `6b47deda5665f177bb3958c80330aeb8f8225905a871ed13a4d021fc0cfd379b`
 - **Requirements:** Minecraft Java Edition 1.21.1, Fabric Loader 0.16.0 or newer, Fabric API for 1.21.1 and Java 21. Cloth Config and Mod Menu are optional client-side extras for the configuration screen. See [Installation](#installation).
 - The release asset is only the compiled mod JAR. The source code is in this repository (`main` branch); no sources JAR or development files are attached to the release.
 
@@ -450,7 +450,7 @@ This section states exactly what was and was not verified.
 
 ### Automated checks (passed)
 
-1. **`./gradlew clean build`** — compiles, runs the unit tests and builds `build/libs/perfect-parry-0.1.0.jar` (about 185 KiB, with refmap). Result: **BUILD SUCCESSFUL**, 33 unit tests, 0 failures, 0 skipped.
+1. **`./gradlew clean build`** — compiles, runs the unit tests and builds `build/libs/perfect-parry-0.1.0.jar` (about 187 KiB, with refmap). Result: **BUILD SUCCESSFUL**, 33 unit tests, 0 failures, 0 skipped.
    - `ParryConfigTest` (8): defaults valid, JSON round trip, partial/invalid/null JSON handled, out-of-range integers clamped, out-of-range and NaN doubles clamped or reset to defaults, `maxStunTicks` raised to `minStunTicks`, null difficulty falls back to Normal, `copy()` is independent.
    - `ParryRulesTest` (9): parry window includes both boundaries, ping tolerance is bounded, stun scales with damage and is clamped, penalty defaults to half the vanilla axe disable, arrow bonus accumulates +2 then +4 and never exceeds the maximum, arrow bonus edge cases, reflected arrow speed preserves the original speed by default, the arrow bonus is flat damage and never changes speed, and the bonus accumulates on damage while the speed stays at the original value.
    - `ParryStateTest` (6): parry only inside the window after a raise, one parry per raise (consumed parry blocks further parries until the shield is raised again), effective block and punishment reset behavior, reset clears everything.
