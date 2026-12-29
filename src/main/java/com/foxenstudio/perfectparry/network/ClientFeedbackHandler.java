@@ -24,13 +24,17 @@ public final class ClientFeedbackHandler {
             return;
         }
 
+        if (kind == FeedbackKind.ATTACK_STUNNED) {
+            // Stun is shown visually (head shake), not as text.
+            return;
+        }
         Text message = switch (kind) {
             case PERFECT_PARRY -> Text.translatable("message.perfect_parry.perfect_parry");
             case PERFECT_PARRY_PROJECTILE -> Text.translatable("message.perfect_parry.perfect_parry_projectile");
             case PERFECT_PARRY_MACE -> Text.translatable("message.perfect_parry.perfect_parry_mace");
-            case ATTACK_STUNNED -> Text.translatable("message.perfect_parry.attack_stunned", seconds(payload.value()));
             case MACE_BOUNCED -> Text.translatable("message.perfect_parry.mace_bounced", seconds(payload.value()));
             case SHIELD_PENALTY -> Text.translatable("message.perfect_parry.shield_penalty", seconds(payload.value()));
+            case ATTACK_STUNNED -> null;
         };
         client.inGameHud.setOverlayMessage(message, false);
     }

@@ -7,6 +7,10 @@ import com.foxenstudio.perfectparry.parry.ParryRules;
 import com.foxenstudio.perfectparry.stun.StunManager;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.particle.ParticleTypes;
 
 /**
  * General melee Perfect Parry: interrupts the attack (the damage call was already cancelled before
@@ -28,6 +32,11 @@ public final class MeleeParryHandler {
         if (stunTicks > 0 && attacker instanceof PlayerEntity player) {
             StunManager.stun(player, player.getWorld().getTime(), stunTicks);
             ModNetworking.sendFeedback(player, FeedbackKind.ATTACK_STUNNED, stunTicks);
+            ModNetworking.sendStunVisual(player, stunTicks);
+            if (player.getWorld() instanceof ServerWorld sw) {
+                player.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, stunTicks, 255, false, false, true));
+                sw.spawnParticles(ParticleTypes.ANGRY_VILLAGER, player.getX(), player.getY() + 1.2, player.getZ(), 8, 0.4, 0.4, 0.4, 0.02f);
+            }
         }
 
         ModNetworking.sendFeedback(defender, FeedbackKind.PERFECT_PARRY, stunTicks);

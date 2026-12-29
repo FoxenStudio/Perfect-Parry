@@ -7,7 +7,7 @@
   "message.perfect_parry.perfect_parry": "Perfect Parry!",
   "message.perfect_parry.perfect_parry_projectile": "Perfect Parry! Arrow reflected",
   "message.perfect_parry.perfect_parry_mace": "Perfect Parry! Mace bounced",
-  "message.perfect_parry.attack_stunned": "Your attack was parried! Stunned for %s s",
+  "message.perfect_parry.attack_stunned": "Your attack was parried! Rooted for %s s",
   "message.perfect_parry.mace_bounced": "Your mace was parried! Interrupted for %s s",
   "message.perfect_parry.shield_penalty": "Shield disabled: too much shield spam (%s s)",
 
