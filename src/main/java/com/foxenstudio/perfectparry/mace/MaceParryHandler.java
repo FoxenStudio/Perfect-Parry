@@ -7,10 +7,6 @@ import com.foxenstudio.perfectparry.parry.ParryRules;
 import com.foxenstudio.perfectparry.stun.StunManager;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.particle.ParticleTypes;
 import net.minecraft.item.MaceItem;
 import net.minecraft.util.math.Vec3d;
 
@@ -71,10 +67,6 @@ public final class MaceParryHandler {
             if (interruptionTicks > 0) {
                 StunManager.stun(player, player.getWorld().getTime(), interruptionTicks);
                 ModNetworking.sendStunVisual(player, interruptionTicks);
-                if (player.getWorld() instanceof ServerWorld sw) {
-                    player.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, interruptionTicks, 255, false, false, true));
-                    sw.spawnParticles(ParticleTypes.ANGRY_VILLAGER, player.getX(), player.getY() + 1.2, player.getZ(), 8, 0.4, 0.4, 0.4, 0.02f);
-                }
             }
             ModNetworking.sendFeedback(player, FeedbackKind.MACE_BOUNCED, interruptionTicks);
         }

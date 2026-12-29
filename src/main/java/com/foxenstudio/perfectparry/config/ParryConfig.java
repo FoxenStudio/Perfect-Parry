@@ -56,11 +56,11 @@ public final class ParryConfig {
     public int shieldSpamThreshold = 5;
     public double shieldPenaltyMultiplier = 0.5;
     public double stunMultiplier = 4.0;
-    public int minStunTicks = 10;
-    public int maxStunTicks = 60;
+    public int minStunTicks = 24;
+    public int maxStunTicks = 140;
     public boolean maceInteractionEnabled = true;
-    public double maceKnockbackStrength = 1.0;
-    public int maceInterruptionTicks = 40;
+    public double maceKnockbackStrength = 1.5;
+    public int maceInterruptionTicks = 24;
 
     // Additional gameplay settings.
     public int pingToleranceTicks = 4;
@@ -68,6 +68,7 @@ public final class ParryConfig {
     public int shieldSpamMinHoldTicks = 8;
     public boolean feedbackMessagesEnabled = true;
     public DummyDifficulty dummyDefaultDifficulty = DummyDifficulty.NORMAL;
+    public boolean stunEffectEnabled = true;
 
     public static ParryConfig defaults() {
         return new ParryConfig();
@@ -136,7 +137,7 @@ public final class ParryConfig {
             changed = true;
         }
 
-        doubleValue = fixDouble(this.maceKnockbackStrength, MACE_KNOCKBACK_MIN, MACE_KNOCKBACK_MAX, 1.0);
+        doubleValue = fixDouble(this.maceKnockbackStrength, MACE_KNOCKBACK_MIN, MACE_KNOCKBACK_MAX, 1.5);
         changed |= doubleValue != this.maceKnockbackStrength;
         this.maceKnockbackStrength = doubleValue;
 
@@ -178,6 +179,7 @@ public final class ParryConfig {
         copy.shieldSpamMinHoldTicks = this.shieldSpamMinHoldTicks;
         copy.feedbackMessagesEnabled = this.feedbackMessagesEnabled;
         copy.dummyDefaultDifficulty = this.dummyDefaultDifficulty;
+        copy.stunEffectEnabled = this.stunEffectEnabled;
         return copy;
     }
 

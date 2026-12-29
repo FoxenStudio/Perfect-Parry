@@ -5,8 +5,7 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "LivingEntityMixin",
-    "PersistentProjectileEntityMixin",
-    "PlayerEntityMixin"
+    "PersistentProjectileEntityMixin"
   ],
   "injectors": {
     "defaultRequire": 1

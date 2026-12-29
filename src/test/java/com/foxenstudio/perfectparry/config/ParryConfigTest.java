@@ -25,11 +25,11 @@ class ParryConfigTest {
         assertEquals(5, config.shieldSpamThreshold);
         assertEquals(0.5, config.shieldPenaltyMultiplier);
         assertEquals(4.0, config.stunMultiplier);
-        assertEquals(10, config.minStunTicks);
-        assertEquals(60, config.maxStunTicks);
+        assertEquals(24, config.minStunTicks);
+        assertEquals(140, config.maxStunTicks);
         assertTrue(config.maceInteractionEnabled);
-        assertEquals(1.0, config.maceKnockbackStrength);
-        assertEquals(40, config.maceInterruptionTicks);
+        assertEquals(1.5, config.maceKnockbackStrength);
+        assertEquals(24, config.maceInterruptionTicks);
         assertEquals(DummyDifficulty.NORMAL, config.dummyDefaultDifficulty);
     }
 
@@ -77,7 +77,7 @@ class ParryConfigTest {
         assertEquals(1.0, config.normalBlockDamageReduction);
         assertEquals(0.0, config.shieldPenaltyMultiplier);
         assertEquals(4.0, config.stunMultiplier); // NaN -> default
-        assertEquals(1.0, config.maceKnockbackStrength); // Infinity -> default
+        assertEquals(1.5, config.maceKnockbackStrength); // Infinity -> default
     }
 
     @Test
