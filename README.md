@@ -14,7 +14,7 @@
 | **Mod ID** | `perfect_parry` |
 | **Minecraft** | Java Edition 1.21.1 |
 | **Mod loader** | Fabric Loader 0.16.x |
-| **Version** | 0.1.0 |
+| **Version** | 0.1.2 |
 | **Status** | First release. Playable prototype; real multiplayer is not yet verified (see [Known limitations](#compatibility-and-known-issues)). |
 | **License** | Code: **GPL-3.0-only**. Cover artwork: separately copyrighted, not GPL (see [Credits and License](#credits-and-license)). |
 
@@ -65,11 +65,11 @@ The project's focus is a stable, configurable, server-authoritative prototype. I
 
 ## Download
 
-**Latest release: [Perfect Parry 0.1.0](https://github.com/FoxenStudio/Perfect-Parry/releases/tag/v0.1.0)** (tag `v0.1.0`)
+**Latest release: [Perfect Parry 0.1.2](https://github.com/FoxenStudio/Perfect-Parry/releases/tag/v0.1.2)** (tag `v0.1.2`)
 
-- **Direct JAR download:** [`perfect-parry-0.1.0+1.21.1.jar`](https://github.com/FoxenStudio/Perfect-Parry/releases/download/v0.1.0/perfect-parry-0.1.0+1.21.1.jar)
-- **Release page and notes:** <https://github.com/FoxenStudio/Perfect-Parry/releases/tag/v0.1.0>
-- **SHA-256:** `6b47deda5665f177bb3958c80330aeb8f8225905a871ed13a4d021fc0cfd379b`
+- **Direct JAR download:** [`perfect-parry-0.1.2.jar`](https://github.com/FoxenStudio/Perfect-Parry/releases/download/v0.1.2/perfect-parry-0.1.2.jar)
+- **Release page and notes:** <https://github.com/FoxenStudio/Perfect-Parry/releases/tag/v0.1.2>
+- **SHA-256:** `5f01f4aa70f20ea0034a4c83ed20de947b170160b5b8471ac5c6f46ecc97994d`
 - **Requirements:** Minecraft Java Edition 1.21.1, Fabric Loader 0.16.0 or newer, Fabric API for 1.21.1 and Java 21. Cloth Config and Mod Menu are optional client-side extras for the configuration screen. See [Installation](#installation).
 - The release asset is only the compiled mod JAR. The source code is in this repository (`main` branch); no sources JAR or development files are attached to the release.
 
@@ -120,7 +120,7 @@ All features below are implemented in 0.1.0 and present in the source and the bu
 
 - When a defender with an active parry window is hit by a direct melee attack (an attack whose damage source is the attacking entity), the hit is cancelled before any damage is applied, and the attacker is stunned.
 - Stun duration formula: `clamp(round(incoming damage × stunMultiplier), minStunTicks, maxStunTicks)`.
-  Defaults: `stunMultiplier = 4`, `minStunTicks = 10`, `maxStunTicks = 60` (3 s). A 6-damage hit stuns for 24 ticks; a 20-damage hit is capped at 60 ticks.
+  Defaults: `stunMultiplier = 4`, `minStunTicks = 24`, `maxStunTicks = 140` (1.2 s to 7 s). A 6-damage hit stuns for 24 ticks; a 20-damage hit is capped at 140 ticks.
 - `stunMultiplier = 0` disables the stun.
 - A stun only prevents the attacker from attacking: attack attempts are rejected before damage is dealt, both through the attack callback and a damage guard. Movement, jumping, item use and shield use are not restricted.
 - Only player attackers are stunned. A parried mob's attack is still cancelled, but mobs are not stunned (they have no reliable input to restrict).
@@ -133,8 +133,8 @@ Handled separately from the general melee parry (own handler, `MaceParryHandler`
 - Detection: the attacker's main-hand item is a mace (`MaceItem`) and `maceInteractionEnabled` is `true`.
 - On a Perfect Parry against a mace attack, before any damage is applied:
   - the attack is cancelled completely, the defender takes no damage,
-  - the attacker is knocked backward, horizontally away from the defender, with `maceKnockbackStrength` (default `1.0`; 0 disables the knockback),
-  - the attacker cannot attack for `maceInterruptionTicks` (default `40` ticks = 2 s),
+  - the attacker is knocked backward, horizontally away from the defender, with `maceKnockbackStrength` (default `1.5`; 0 disables the knockback),
+  - the attacker cannot attack for `maceInterruptionTicks` (default `24` ticks = 1.2 s),
   - duplicate damage, knockback and attack events are prevented because the whole resolution happens once in the single damage interception point and the attack callback.
 - If `maceInteractionEnabled` is `false`, maces fall back to the general melee parry (stun instead of knockback).
 
@@ -203,11 +203,11 @@ Gameplay configuration lives in `config/perfect_parry.json` on the server (or in
 | Shield spam threshold (`shieldSpamThreshold`) | `5` | 2–50 | Number of quick shield raises within the spam window that triggers the penalty. |
 | Shield penalty multiplier (`shieldPenaltyMultiplier`) | `0.5` | 0.0–5.0 | Penalty duration = `round(100 × multiplier)` ticks (vanilla axe disable = 100 ticks). `0.5` = 50 ticks. `0` disables the penalty (no cooldown is applied). |
 | Stun multiplier (`stunMultiplier`) | `4.0` | 0–100 | Stun ticks per point of incoming damage (`0` disables the stun). |
-| Minimum stun duration (`minStunTicks`) | `10` | 0–200 ticks | Lower clamp for the stun. |
-| Maximum stun duration (`maxStunTicks`) | `60` | 0–400 ticks | Upper clamp for the stun. |
+| Minimum stun duration (`minStunTicks`) | `24` | 0–200 ticks | Lower clamp for the stun. |
+| Maximum stun duration (`maxStunTicks`) | `140` | 0–400 ticks | Upper clamp for the stun. |
 | Mace interaction (`maceInteractionEnabled`) | `true` | boolean | Special mace parry (knockback + interruption). When off, maces use the general melee parry. |
-| Mace knockback strength (`maceKnockbackStrength`) | `1.0` | 0.0–5.0 | Knockback applied to an attacker whose mace attack was parried (`0` = no knockback). |
-| Mace interruption duration (`maceInterruptionTicks`) | `40` | 0–400 ticks | How long the mace attacker cannot attack again. |
+| Mace knockback strength (`maceKnockbackStrength`) | `1.5` | 0.0–5.0 | Knockback applied to an attacker whose mace attack was parried (`0` = no knockback). |
+| Mace interruption duration (`maceInterruptionTicks`) | `24` | 0–400 ticks | How long the mace attacker cannot attack again. |
 
 **Additional gameplay settings**
 
@@ -218,6 +218,7 @@ Gameplay configuration lives in `config/perfect_parry.json` on the server (or in
 | Shield spam minimum hold (`shieldSpamMinHoldTicks`) | `8` | 0–100 ticks | Releasing the shield after holding it longer than this is never counted as spam. |
 | Feedback messages (`feedbackMessagesEnabled`) | `true` | boolean | Send parry, stun and shield penalty results to the affected players (action bar). |
 | Default dummy difficulty (`dummyDefaultDifficulty`) | `"NORMAL"` | `EASY`, `NORMAL`, `HARD` | Difficulty given to newly summoned testing dummies. |
+| Stun effect enabled (`stunEffectEnabled`) | `true` | boolean | When `true`, the custom "Stunned" status effect can be given via a command (see Commands). The effect only drives the first-person camera shake; it has no other gameplay effect. |
 
 **Client presentation preference** (separate file `config/perfect_parry-client.json`, never synced, no gameplay effect)
 
@@ -255,16 +256,17 @@ Example `config/perfect_parry.json`:
   "shieldSpamThreshold": 5,
   "shieldPenaltyMultiplier": 0.5,
   "stunMultiplier": 4.0,
-  "minStunTicks": 10,
-  "maxStunTicks": 60,
+  "minStunTicks": 24,
+  "maxStunTicks": 140,
   "maceInteractionEnabled": true,
-  "maceKnockbackStrength": 1.0,
-  "maceInterruptionTicks": 40,
+  "maceKnockbackStrength": 1.5,
+  "maceInterruptionTicks": 24,
   "pingToleranceTicks": 4,
   "shieldSpamWindowTicks": 40,
   "shieldSpamMinHoldTicks": 8,
   "feedbackMessagesEnabled": true,
-  "dummyDefaultDifficulty": "NORMAL"
+  "dummyDefaultDifficulty": "NORMAL",
+  "stunEffectEnabled": true
 }
 ```
 
