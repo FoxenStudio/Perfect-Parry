@@ -1,0 +1,261 @@
+package com.foxenstudio.perfectparry.parry;
+
+import com.foxenstudio.perfectparry.config.ParryConfig;
+import com.foxenstudio.perfectparry.config.ParryConfigManager;
+import com.foxenstudio.perfectparry.dummy.ParryDummyEntity;
+import com.foxenstudio.perfectparry.mace.MaceParryHandler;
+import com.foxenstudio.perfectparry.melee.MeleeParryHandler;
+import com.foxenstudio.perfectparry.network.FeedbackKind;
+import com.foxenstudio.perfectparry.network.ModNetworking;
+import com.foxenstudio.perfectparry.projectile.ProjectileReflection;
+import com.foxenstudio.perfectparry.stun.StunManager;
+import com.foxenstudio.perfectparry.util.ShieldUtils;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.damage.DamageSource;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.projectile.PersistentProjectileEntity;
+import net.minecraft.item.Items;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
+import net.minecraft.util.hit.EntityHitResult;
+import net.minecraft.world.World;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Server-authoritative Perfect Parry resolver. This is the single entry point used for players and
+ * for the testing dummy.
+ *
+ * <p>Melee and projectile decisions are made in {@link #onAllowDamage}, which is called from Fabric's
+ * {@code ServerLivingEntityEvents.ALLOW_DAMAGE} before any damage is applied. Returning {@code false}
+ * cancels the vanilla damage handling entirely, so no damage, knockback or shield durability loss
+ * happens for a Perfect Parry.</p>
+ */
+public final class ParryService {
+    private static final Map<UUID, ParryState> PLAYER_STATES = new HashMap<>();
+
+    private ParryService() {
+    }
+
+    // ------------------------------------------------------------------
+    // Player lifecycle
+    // ------------------------------------------------------------------
+
+    public static void onPlayerJoin(ServerPlayerEntity player) {
+        PLAYER_STATES.put(player.getUuid(), new ParryState());
+        StunManager.clear(player.getUuid());
+    }
+
+    public static void onPlayerLeave(ServerPlayerEntity player) {
+        PLAYER_STATES.remove(player.getUuid());
+        StunManager.clear(player.getUuid());
+    }
+
+    public static void onPlayerRespawn(ServerPlayerEntity player) {
+        // Death and respawn clear raise state, cooldowns and stun so nothing leaks into the new life.
+        PLAYER_STATES.put(player.getUuid(), new ParryState());
+        StunManager.clear(player.getUuid());
+    }
+
+    public static void onServerStopped() {
+        PLAYER_STATES.clear();
+        StunManager.clearAll();
+    }
+
+    /**
+     * Returns the parry state of a participant. Players keep their state in a server-side map, the
+     * testing dummy keeps it in its entity. Other entities are not parry participants ({@code null}).
+     */
+    @Nullable
+    public static ParryState getState(LivingEntity entity) {
+        if (entity instanceof ParryDummyEntity dummy) {
+            return dummy.getParryState();
+        }
+        if (entity instanceof ServerPlayerEntity player) {
+            return PLAYER_STATES.computeIfAbsent(player.getUuid(), id -> new ParryState());
+        }
+        return null;
+    }
+
+    // ------------------------------------------------------------------
+    // Server tick
+    // ------------------------------------------------------------------
+
+    public static void onServerTick(MinecraftServer server) {
+        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+            syncShieldState(player, player.getWorld().getTime());
+        }
+        StunManager.prune(server.getOverworld().getTime());
+    }
+
+    /**
+     * Updates shield use and the spam tracker for one participant. Called every tick for players
+     * (server tick) and for the testing dummy (dummy brain), and once more directly before a hit is
+     * evaluated, so a shield raised in the same tick as the hit is still detected.
+     *
+     * @return the penalty duration in ticks when a shield spam penalty was triggered, otherwise 0
+     */
+    public static int syncShieldState(LivingEntity entity, long now) {
+        ParryState state = getState(entity);
+        if (state == null) {
+            return 0;
+        }
+        ParryConfig config = ParryConfigManager.get();
+        boolean using = ShieldUtils.isUsingShield(entity);
+        int penaltyTicks = state.updateShieldUse(using, now,
+                config.shieldSpamThreshold, config.shieldSpamWindowTicks, config.shieldSpamMinHoldTicks,
+                ParryRules.shieldPenaltyTicks(config.shieldPenaltyMultiplier));
+        if (penaltyTicks > 0) {
+            applyShieldPenalty(entity, penaltyTicks);
+        }
+        return penaltyTicks;
+    }
+
+    private static void applyShieldPenalty(LivingEntity entity, int penaltyTicks) {
+        if (entity instanceof ServerPlayerEntity player) {
+            // Same mechanism vanilla uses for axe disables: a shield item cooldown.
+            player.getItemCooldownManager().set(Items.SHIELD, penaltyTicks);
+            player.clearActiveItem();
+            ModNetworking.sendFeedback(player, FeedbackKind.SHIELD_PENALTY, penaltyTicks);
+        } else if (entity instanceof ParryDummyEntity dummy) {
+            dummy.clearActiveItem();
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Combat entry points
+    // ------------------------------------------------------------------
+
+    /**
+     * Blocks melee attacks initiated by a stunned player. Returning {@code FAIL} cancels the attack
+     * before the server processes it.
+     */
+    public static ActionResult onAttackEntity(PlayerEntity player, World world, Hand hand, Entity target,
+                                              @Nullable EntityHitResult hitResult) {
+        if (world.isClient) {
+            return ActionResult.PASS;
+        }
+        if (StunManager.isStunned(player, world.getTime())) {
+            return ActionResult.FAIL;
+        }
+        return ActionResult.PASS;
+    }
+
+    /**
+     * Called by Fabric's {@code ALLOW_DAMAGE} event at the start of {@code LivingEntity#damage},
+     * before armor, shields or any other mitigation and before any damage is applied.
+     *
+     * @return {@code true} to let vanilla handle the damage, {@code false} to cancel it
+     */
+    public static boolean onAllowDamage(LivingEntity defender, DamageSource source, float amount) {
+        if (ResidualDamageGuard.isBypassing()) {
+            return true;
+        }
+        if (defender.getWorld().isClient()) {
+            return true;
+        }
+
+        ParryConfig config = ParryConfigManager.get();
+        ParryState state = getState(defender);
+        if (state == null) {
+            return true;
+        }
+
+        long now = defender.getWorld().getTime();
+        syncShieldState(defender, now);
+
+        Entity direct = source.getSource();
+
+        // A stunned player cannot land melee attacks, even if the attack packet slipped through.
+        if (direct instanceof PlayerEntity attacker && attacker != defender && source.getAttacker() == attacker
+                && StunManager.isStunned(attacker, attacker.getWorld().getTime())) {
+            return false;
+        }
+
+        if (!state.isUsingShield()) {
+            return true;
+        }
+
+        boolean inFront = ShieldUtils.isSourceInFront(defender, source);
+        boolean timingOk = config.parryEnabled && inFront && state.canParry(now, allowedWindowTicks(defender, config));
+
+        // 1) Perfect Parry against arrows. With reflection disabled the parry still blocks the
+        //    arrow cleanly (vanilla deflect/bounce, no reflection and no damage bonus).
+        if (timingOk && direct instanceof PersistentProjectileEntity projectile
+                && ProjectileReflection.isReflectableArrow(projectile)) {
+            boolean reflected = config.projectileReflectionEnabled
+                    && ProjectileReflection.armReflection(projectile, defender, config);
+            state.consumeParry();
+            state.noteEffectiveBlock();
+            ModNetworking.sendFeedback(defender,
+                    reflected ? FeedbackKind.PERFECT_PARRY_PROJECTILE : FeedbackKind.PERFECT_PARRY, 0);
+            return false;
+        }
+
+        // 2) Perfect Parry against direct melee attacks (mace or general melee).
+        if (timingOk && isDirectMelee(source, defender)) {
+            LivingEntity attacker = (LivingEntity) direct;
+            boolean mace = config.maceInteractionEnabled && MaceParryHandler.isMaceAttack(attacker);
+            state.consumeParry();
+            state.noteEffectiveBlock();
+            if (mace) {
+                MaceParryHandler.onParried(defender, attacker, config);
+            } else {
+                MeleeParryHandler.onParried(defender, attacker, amount, config);
+            }
+            return false;
+        }
+
+        // 3) Everything else is an ordinary shield block, handled by vanilla.
+        if (defender.blockedByShield(source)) {
+            state.noteEffectiveBlock();
+        }
+
+        // Optional partial damage for ordinary projectile blocks when the reduction is below 100%.
+        if (direct instanceof PersistentProjectileEntity && config.normalBlockDamageReduction < 1.0
+                && amount > 0.0F && Float.isFinite(amount) && defender.blockedByShield(source)) {
+            float residual = (float) (amount * (1.0 - config.normalBlockDamageReduction));
+            if (residual > 0.0F && Float.isFinite(residual)) {
+                applyResidualProjectileDamage(defender, source, residual);
+            }
+        }
+
+        return true;
+    }
+
+    /** Allowed parry window for a participant: the dummy scales the window, players get ping tolerance. */
+    public static int allowedWindowTicks(LivingEntity defender, ParryConfig config) {
+        if (defender instanceof ParryDummyEntity dummy) {
+            return dummy.getDifficulty().adjustWindow(config.parryWindowTicks);
+        }
+        int ping = 0;
+        if (defender instanceof ServerPlayerEntity player) {
+            ping = Math.max(0, player.networkHandler.getLatency());
+        }
+        return ParryRules.playerAllowedWindow(config.parryWindowTicks, ping, config.pingToleranceTicks);
+    }
+
+    private static boolean isDirectMelee(DamageSource source, LivingEntity defender) {
+        Entity direct = source.getSource();
+        return direct instanceof LivingEntity attacker && attacker != defender && source.getAttacker() == attacker;
+    }
+
+    /**
+     * Applies the unblocked part of a normally blocked projectile as real damage. The nested damage
+     * call bypasses our own listener and vanilla's shield check for this thread only.
+     */
+    private static void applyResidualProjectileDamage(LivingEntity defender, DamageSource source, float residual) {
+        ResidualDamageGuard.setBypassing(true);
+        try {
+            defender.damage(source, residual);
+        } finally {
+            ResidualDamageGuard.setBypassing(false);
+        }
+    }
+}

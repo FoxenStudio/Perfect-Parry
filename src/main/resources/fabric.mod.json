@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "id": "perfect_parry",
+  "version": "${version}",
+  "name": "Perfect Parry",
+  "description": "A configurable, timing-based shield combat enhancement mod for Minecraft Fabric 1.21.1.",
+  "authors": [
+    "Foxen Studio"
+  ],
+  "contact": {
+    "homepage": "https://github.com/FoxenStudio/Perfect-Parry",
+    "sources": "https://github.com/FoxenStudio/Perfect-Parry",
+    "issues": "https://github.com/FoxenStudio/Perfect-Parry/issues"
+  },
+  "license": "License undecided (see README)",
+  "icon": "assets/perfect_parry/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.foxenstudio.perfectparry.PerfectParryMod"
+    ],
+    "client": [
+      "com.foxenstudio.perfectparry.PerfectParryClient"
+    ],
+    "modmenu": [
+      "com.foxenstudio.perfectparry.integration.ModMenuIntegration"
+    ]
+  },
+  "mixins": [
+    "perfect_parry.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "cloth-config": "*",
+    "modmenu": "*"
+  }
+}

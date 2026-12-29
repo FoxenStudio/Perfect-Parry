@@ -1,0 +1,38 @@
+# Gradle
+.gradle/
+build/
+out/
+*.class
+
+# Loom / Fabric development runtime
+run/
+remappedSrc/
+loom-cache/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# Eclipse / VS Code
+.classpath
+.project
+.settings/
+.vscode/
+bin/
+*.launch
+
+# OS metadata
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs and local files
+*.log
+logs/
+.history/
+
+# Local chat attachments and tool state
+.cloud-attachments/
+.freebuff/

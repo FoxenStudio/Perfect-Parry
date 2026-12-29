@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.foxenstudio.perfectparry.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "LivingEntityMixin",
+    "PersistentProjectileEntityMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
