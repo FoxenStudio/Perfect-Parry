@@ -1,9 +1,14 @@
 package com.foxenstudio.perfectparry.util;
 
+import com.foxenstudio.perfectparry.dummy.ParryDummyEntity;
+import com.foxenstudio.perfectparry.network.FeedbackKind;
+import com.foxenstudio.perfectparry.network.ModNetworking;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.item.ShieldItem;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.UseAction;
 import net.minecraft.util.math.Vec3d;
 
@@ -46,5 +51,22 @@ public final class ShieldUtils {
             return false;
         }
         return toSource.normalize().dotProduct(flatLook.normalize()) > 0.0;
+    }
+
+    /**
+     * Disables the shield of an entity for {@code ticks} as a Perfect Parry result. Players get the
+     * same shield item cooldown vanilla uses for an axe disable, and the raised shield is lowered.
+     */
+    public static void disableShield(LivingEntity entity, int ticks) {
+        if (entity == null || ticks <= 0) {
+            return;
+        }
+        if (entity instanceof ServerPlayerEntity player) {
+            player.getItemCooldownManager().set(Items.SHIELD, ticks);
+            player.clearActiveItem();
+            ModNetworking.sendFeedback(player, FeedbackKind.SHIELD_DISABLED, ticks);
+        } else if (entity instanceof ParryDummyEntity dummy) {
+            dummy.clearActiveItem();
+        }
     }
 }

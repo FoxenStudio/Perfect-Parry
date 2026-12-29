@@ -1,6 +1,6 @@
 package com.foxenstudio.perfectparry.mixin;
 
-import com.foxenstudio.perfectparry.stun.ClientStunState;
+import com.foxenstudio.perfectparry.stun.StunManager;
 import net.minecraft.client.render.entity.model.BipedEntityModel;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
@@ -18,13 +18,13 @@ public abstract class BipedEntityModelMixin<T extends LivingEntity> {
         if (!(entity instanceof PlayerEntity player)) {
             return;
         }
-        if (!ClientStunState.isStunned(player.getUuid())) {
+        if (!StunManager.isStunned(player)) {
             return;
         }
-        long now = ClientStunState.worldTicks();
-        float yawOffset = MathHelper.sin(now * 1.6F) * 0.4F;
-        float pitchOffset = MathHelper.cos(now * 2.1F) * 0.2F;
-        float rollOffset = MathHelper.sin(now * 1.3F) * 0.25F;
+        float time = player.age;
+        float yawOffset = MathHelper.sin(time * 1.6F) * 0.4F;
+        float pitchOffset = MathHelper.cos(time * 2.1F) * 0.2F;
+        float rollOffset = MathHelper.sin(time * 1.3F) * 0.25F;
         ((BipedEntityModel<?>) (Object) this).head.yaw += yawOffset;
         ((BipedEntityModel<?>) (Object) this).head.pitch += pitchOffset;
         ((BipedEntityModel<?>) (Object) this).head.roll += rollOffset;

@@ -4,9 +4,14 @@ import com.foxenstudio.perfectparry.config.ParryConfigManager;
 import com.foxenstudio.perfectparry.dummy.DummyDifficulty;
 import com.foxenstudio.perfectparry.dummy.ModEntities;
 import com.foxenstudio.perfectparry.dummy.ParryDummyEntity;
+import com.foxenstudio.perfectparry.effect.ModStatusEffects;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.arguments.FloatArgumentType;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.command.argument.EntityArgumentType;
+import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -15,6 +20,7 @@ import net.minecraft.text.Text;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 
@@ -24,6 +30,8 @@ import java.util.List;
  * /pp dummy summon
  * /pp dummy remove
  * /pp dummy difficulty easy|normal|hard
+ * /pp effect give <targets> [seconds]
+ * /pp effect clear <targets>
  * /pp config reload
  * </pre>
  * All commands require permission level 2 (game master / operator).
@@ -55,6 +63,16 @@ public final class PerfectParryCommands {
                                         .executes(context -> setDifficulty(context.getSource(), DummyDifficulty.NORMAL)))
                                 .then(CommandManager.literal("hard")
                                         .executes(context -> setDifficulty(context.getSource(), DummyDifficulty.HARD)))))
+                .then(CommandManager.literal("effect")
+                        .then(CommandManager.literal("give")
+                                .then(CommandManager.argument("targets", EntityArgumentType.players())
+                                        .executes(context -> giveEffect(context, 5.0F))
+                                        .then(CommandManager.argument("seconds", FloatArgumentType.floatArg(0.05F, 3600.0F))
+                                                .executes(context -> giveEffect(context,
+                                                        FloatArgumentType.getFloat(context, "seconds"))))))
+                        .then(CommandManager.literal("clear")
+                                .then(CommandManager.argument("targets", EntityArgumentType.players())
+                                        .executes(PerfectParryCommands::clearEffect))))
                 .then(CommandManager.literal("config")
                         .then(CommandManager.literal("reload")
                                 .executes(PerfectParryCommands::reloadConfig)));
@@ -150,6 +168,30 @@ public final class PerfectParryCommands {
         dummy.setDifficulty(difficulty);
         source.sendFeedback(() -> Text.literal("Perfect Parry dummy difficulty set to " + difficulty.getId() + "."), true);
         return 1;
+    }
+
+    private static int giveEffect(CommandContext<ServerCommandSource> context, float seconds) throws CommandSyntaxException {
+        if (!ParryConfigManager.get().stunEffectEnabled) {
+            context.getSource().sendError(Text.literal("The Stunned effect is disabled in the Perfect Parry config (stunEffectEnabled = false)."));
+            return 0;
+        }
+        Collection<ServerPlayerEntity> targets = EntityArgumentType.getPlayers(context, "targets");
+        int ticks = Math.max(1, Math.round(seconds * 20.0F));
+        for (ServerPlayerEntity player : targets) {
+            player.addStatusEffect(new StatusEffectInstance(ModStatusEffects.STUNNED, ticks, 0, false, true, true));
+        }
+        context.getSource().sendFeedback(() -> Text.literal("Gave Stunned for "
+                + String.format(java.util.Locale.ROOT, "%.1f", seconds) + " s to " + targets.size() + " player(s)."), true);
+        return targets.size();
+    }
+
+    private static int clearEffect(CommandContext<ServerCommandSource> context) throws CommandSyntaxException {
+        Collection<ServerPlayerEntity> targets = EntityArgumentType.getPlayers(context, "targets");
+        for (ServerPlayerEntity player : targets) {
+            player.removeStatusEffect(ModStatusEffects.STUNNED);
+        }
+        context.getSource().sendFeedback(() -> Text.literal("Cleared Stunned from " + targets.size() + " player(s)."), true);
+        return targets.size();
     }
 
     private static int reloadConfig(com.mojang.brigadier.context.CommandContext<ServerCommandSource> context) {

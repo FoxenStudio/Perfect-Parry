@@ -44,6 +44,12 @@ public final class ParryConfig {
     public static final int MACE_INTERRUPTION_MAX = 400;
     public static final int PING_TOLERANCE_MIN = 0;
     public static final int PING_TOLERANCE_MAX = 40;
+    public static final double SHIELD_DISABLE_MULTIPLIER_MIN = 0.0;
+    public static final double SHIELD_DISABLE_MULTIPLIER_MAX = 100.0;
+    public static final int SHIELD_DISABLE_MIN_MIN = 0;
+    public static final int SHIELD_DISABLE_MIN_MAX = 400;
+    public static final int SHIELD_DISABLE_MAX_MIN = 0;
+    public static final int SHIELD_DISABLE_MAX_MAX = 400;
 
     // Required gameplay settings.
     public boolean parryEnabled = true;
@@ -57,10 +63,13 @@ public final class ParryConfig {
     public double shieldPenaltyMultiplier = 0.5;
     public double stunMultiplier = 4.0;
     public int minStunTicks = 24;
-    public int maxStunTicks = 140;
+    public int maxStunTicks = 24;
+    public double shieldDisableMultiplier = 8.0;
+    public int minShieldDisableTicks = 20;
+    public int maxShieldDisableTicks = 160;
     public boolean maceInteractionEnabled = true;
-    public double maceKnockbackStrength = 1.5;
-    public int maceInterruptionTicks = 24;
+    public double maceKnockbackStrength = 2.0;
+    public int maceInterruptionTicks = 40;
 
     // Additional gameplay settings.
     public int pingToleranceTicks = 4;
@@ -137,7 +146,24 @@ public final class ParryConfig {
             changed = true;
         }
 
-        doubleValue = fixDouble(this.maceKnockbackStrength, MACE_KNOCKBACK_MIN, MACE_KNOCKBACK_MAX, 1.5);
+        doubleValue = fixDouble(this.shieldDisableMultiplier, SHIELD_DISABLE_MULTIPLIER_MIN,
+                SHIELD_DISABLE_MULTIPLIER_MAX, 8.0);
+        changed |= doubleValue != this.shieldDisableMultiplier;
+        this.shieldDisableMultiplier = doubleValue;
+
+        intValue = ParryRules.clamp(this.minShieldDisableTicks, SHIELD_DISABLE_MIN_MIN, SHIELD_DISABLE_MIN_MAX);
+        changed |= intValue != this.minShieldDisableTicks;
+        this.minShieldDisableTicks = intValue;
+
+        intValue = ParryRules.clamp(this.maxShieldDisableTicks, SHIELD_DISABLE_MAX_MIN, SHIELD_DISABLE_MAX_MAX);
+        changed |= intValue != this.maxShieldDisableTicks;
+        this.maxShieldDisableTicks = intValue;
+        if (this.maxShieldDisableTicks < this.minShieldDisableTicks) {
+            this.maxShieldDisableTicks = this.minShieldDisableTicks;
+            changed = true;
+        }
+
+        doubleValue = fixDouble(this.maceKnockbackStrength, MACE_KNOCKBACK_MIN, MACE_KNOCKBACK_MAX, 2.0);
         changed |= doubleValue != this.maceKnockbackStrength;
         this.maceKnockbackStrength = doubleValue;
 
@@ -171,6 +197,9 @@ public final class ParryConfig {
         copy.stunMultiplier = this.stunMultiplier;
         copy.minStunTicks = this.minStunTicks;
         copy.maxStunTicks = this.maxStunTicks;
+        copy.shieldDisableMultiplier = this.shieldDisableMultiplier;
+        copy.minShieldDisableTicks = this.minShieldDisableTicks;
+        copy.maxShieldDisableTicks = this.maxShieldDisableTicks;
         copy.maceInteractionEnabled = this.maceInteractionEnabled;
         copy.maceKnockbackStrength = this.maceKnockbackStrength;
         copy.maceInterruptionTicks = this.maceInterruptionTicks;

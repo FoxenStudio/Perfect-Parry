@@ -3,6 +3,7 @@ package com.foxenstudio.perfectparry;
 import com.foxenstudio.perfectparry.command.PerfectParryCommands;
 import com.foxenstudio.perfectparry.config.ParryConfigManager;
 import com.foxenstudio.perfectparry.dummy.ModEntities;
+import com.foxenstudio.perfectparry.effect.ModStatusEffects;
 import com.foxenstudio.perfectparry.network.ModNetworking;
 import com.foxenstudio.perfectparry.parry.ParryService;
 import net.fabricmc.api.ModInitializer;
@@ -11,6 +12,10 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.util.Identifier;
 import org.slf4j.Logger;
@@ -28,6 +33,7 @@ public class PerfectParryMod implements ModInitializer {
     @Override
     public void onInitialize() {
         ModEntities.register();
+        ModStatusEffects.register();
         ModNetworking.registerCommon();
         PerfectParryCommands.register();
 
@@ -51,7 +57,11 @@ public class PerfectParryMod implements ModInitializer {
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> ParryService.onPlayerLeave(handler.getPlayer()));
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> ParryService.onPlayerRespawn(newPlayer));
 
-        // A stunned player cannot start melee attacks.
+        // A stunned player cannot attack or interact with items, blocks, entities or shields.
         AttackEntityCallback.EVENT.register(ParryService::onAttackEntity);
+        UseItemCallback.EVENT.register(ParryService::onUseItem);
+        UseBlockCallback.EVENT.register(ParryService::onUseBlock);
+        UseEntityCallback.EVENT.register(ParryService::onUseEntity);
+        PlayerBlockBreakEvents.BEFORE.register(ParryService::onBlockBreak);
     }
 }

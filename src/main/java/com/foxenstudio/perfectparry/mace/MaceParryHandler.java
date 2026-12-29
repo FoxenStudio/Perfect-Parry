@@ -5,6 +5,7 @@ import com.foxenstudio.perfectparry.network.FeedbackKind;
 import com.foxenstudio.perfectparry.network.ModNetworking;
 import com.foxenstudio.perfectparry.parry.ParryRules;
 import com.foxenstudio.perfectparry.stun.StunManager;
+import com.foxenstudio.perfectparry.util.ShieldUtils;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.MaceItem;
@@ -15,7 +16,8 @@ import net.minecraft.util.math.Vec3d;
  *
  * <p>When a mace attack is perfectly parried: the attack is cancelled before damage is applied
  * (by the caller), the attacker is knocked backward away from the defender, and the attacker cannot
- * attack again for the configured interruption duration.</p>
+ * attack again for the configured interruption duration. The defender's shield is disabled for a
+ * duration that scales with the incoming damage, like the general melee parry.</p>
  */
 public final class MaceParryHandler {
     private MaceParryHandler() {
@@ -29,9 +31,10 @@ public final class MaceParryHandler {
     /**
      * Applies the mace parry result. Must only be called after the incoming damage was cancelled.
      *
+     * @param incomingDamage the damage amount of the parried mace attack
      * @return the attack interruption duration in ticks
      */
-    public static int onParried(LivingEntity defender, LivingEntity attacker, ParryConfig config) {
+    public static int onParried(LivingEntity defender, LivingEntity attacker, float incomingDamage, ParryConfig config) {
         int interruptionTicks = ParryRules.clamp(config.maceInterruptionTicks,
                 ParryConfig.MACE_INTERRUPTION_MIN, ParryConfig.MACE_INTERRUPTION_MAX);
         double strength = ParryRules.clamp(config.maceKnockbackStrength,
@@ -64,11 +67,16 @@ public final class MaceParryHandler {
         }
 
         if (attacker instanceof PlayerEntity player) {
-            if (interruptionTicks > 0) {
-                StunManager.stun(player, player.getWorld().getTime(), interruptionTicks);
-                ModNetworking.sendStunVisual(player, interruptionTicks);
+            if (config.stunEffectEnabled && interruptionTicks > 0) {
+                StunManager.stun(player, interruptionTicks);
             }
             ModNetworking.sendFeedback(player, FeedbackKind.MACE_BOUNCED, interruptionTicks);
+        }
+
+        int shieldDisableTicks = ParryRules.shieldDisableTicks(incomingDamage, config.shieldDisableMultiplier,
+                config.minShieldDisableTicks, config.maxShieldDisableTicks);
+        if (shieldDisableTicks > 0) {
+            ShieldUtils.disableShield(defender, shieldDisableTicks);
         }
 
         ModNetworking.sendFeedback(defender, FeedbackKind.PERFECT_PARRY_MACE, interruptionTicks);

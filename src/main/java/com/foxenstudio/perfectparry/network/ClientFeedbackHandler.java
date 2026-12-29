@@ -34,6 +34,7 @@ public final class ClientFeedbackHandler {
             case PERFECT_PARRY_MACE -> Text.translatable("message.perfect_parry.perfect_parry_mace");
             case MACE_BOUNCED -> Text.translatable("message.perfect_parry.mace_bounced", seconds(payload.value()));
             case SHIELD_PENALTY -> Text.translatable("message.perfect_parry.shield_penalty", seconds(payload.value()));
+            case SHIELD_DISABLED -> Text.translatable("message.perfect_parry.shield_disabled", seconds(payload.value()));
             case ATTACK_STUNNED -> null;
         };
         client.inGameHud.setOverlayMessage(message, false);

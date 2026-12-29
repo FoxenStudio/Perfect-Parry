@@ -88,18 +88,33 @@ public final class ConfigScreens {
                 .setSaveConsumer(v -> working.stunMultiplier = v).build());
         melee.addEntry(eb.startIntSlider(label("min_stun_ticks"), working.minStunTicks,
                         ParryConfig.MIN_STUN_MIN, ParryConfig.MIN_STUN_MAX)
-                .setDefaultValue(10).setTooltip(tooltip("min_stun_ticks"))
+                .setDefaultValue(24).setTooltip(tooltip("min_stun_ticks"))
                 .setSaveConsumer(v -> working.minStunTicks = v).build());
         melee.addEntry(eb.startIntSlider(label("max_stun_ticks"), working.maxStunTicks,
                         ParryConfig.MAX_STUN_MIN, ParryConfig.MAX_STUN_MAX)
-                .setDefaultValue(60).setTooltip(tooltip("max_stun_ticks"))
+                .setDefaultValue(24).setTooltip(tooltip("max_stun_ticks"))
                 .setSaveConsumer(v -> working.maxStunTicks = v).build());
+        melee.addEntry(eb.startBooleanToggle(label("stun_effect_enabled"), working.stunEffectEnabled)
+                .setDefaultValue(true).setTooltip(tooltip("stun_effect_enabled"))
+                .setSaveConsumer(v -> working.stunEffectEnabled = v).build());
+        melee.addEntry(eb.startDoubleField(label("shield_disable_multiplier"), working.shieldDisableMultiplier)
+                .setMin(ParryConfig.SHIELD_DISABLE_MULTIPLIER_MIN).setMax(ParryConfig.SHIELD_DISABLE_MULTIPLIER_MAX)
+                .setDefaultValue(8.0).setTooltip(tooltip("shield_disable_multiplier"))
+                .setSaveConsumer(v -> working.shieldDisableMultiplier = v).build());
+        melee.addEntry(eb.startIntSlider(label("min_shield_disable_ticks"), working.minShieldDisableTicks,
+                        ParryConfig.SHIELD_DISABLE_MIN_MIN, ParryConfig.SHIELD_DISABLE_MIN_MAX)
+                .setDefaultValue(20).setTooltip(tooltip("min_shield_disable_ticks"))
+                .setSaveConsumer(v -> working.minShieldDisableTicks = v).build());
+        melee.addEntry(eb.startIntSlider(label("max_shield_disable_ticks"), working.maxShieldDisableTicks,
+                        ParryConfig.SHIELD_DISABLE_MAX_MIN, ParryConfig.SHIELD_DISABLE_MAX_MAX)
+                .setDefaultValue(160).setTooltip(tooltip("max_shield_disable_ticks"))
+                .setSaveConsumer(v -> working.maxShieldDisableTicks = v).build());
         melee.addEntry(eb.startBooleanToggle(label("mace_interaction_enabled"), working.maceInteractionEnabled)
                 .setDefaultValue(true).setTooltip(tooltip("mace_interaction_enabled"))
                 .setSaveConsumer(v -> working.maceInteractionEnabled = v).build());
         melee.addEntry(eb.startDoubleField(label("mace_knockback_strength"), working.maceKnockbackStrength)
                 .setMin(ParryConfig.MACE_KNOCKBACK_MIN).setMax(ParryConfig.MACE_KNOCKBACK_MAX)
-                .setDefaultValue(1.0).setTooltip(tooltip("mace_knockback_strength"))
+                .setDefaultValue(2.0).setTooltip(tooltip("mace_knockback_strength"))
                 .setSaveConsumer(v -> working.maceKnockbackStrength = v).build());
         melee.addEntry(eb.startIntSlider(label("mace_interruption_ticks"), working.maceInterruptionTicks,
                         ParryConfig.MACE_INTERRUPTION_MIN, ParryConfig.MACE_INTERRUPTION_MAX)

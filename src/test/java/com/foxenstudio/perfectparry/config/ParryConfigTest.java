@@ -26,11 +26,15 @@ class ParryConfigTest {
         assertEquals(0.5, config.shieldPenaltyMultiplier);
         assertEquals(4.0, config.stunMultiplier);
         assertEquals(24, config.minStunTicks);
-        assertEquals(140, config.maxStunTicks);
+        assertEquals(24, config.maxStunTicks);
+        assertEquals(8.0, config.shieldDisableMultiplier);
+        assertEquals(20, config.minShieldDisableTicks);
+        assertEquals(160, config.maxShieldDisableTicks);
         assertTrue(config.maceInteractionEnabled);
-        assertEquals(1.5, config.maceKnockbackStrength);
-        assertEquals(24, config.maceInterruptionTicks);
+        assertEquals(2.0, config.maceKnockbackStrength);
+        assertEquals(40, config.maceInterruptionTicks);
         assertEquals(DummyDifficulty.NORMAL, config.dummyDefaultDifficulty);
+        assertTrue(config.stunEffectEnabled);
     }
 
     @Test
@@ -40,6 +44,8 @@ class ParryConfigTest {
         config.shieldSpamThreshold = 1;
         config.minStunTicks = -5;
         config.maxStunTicks = 9999;
+        config.minShieldDisableTicks = -5;
+        config.maxShieldDisableTicks = 9999;
         config.maceInterruptionTicks = -1;
         config.pingToleranceTicks = 500;
         config.shieldSpamWindowTicks = 1;
@@ -50,6 +56,8 @@ class ParryConfigTest {
         assertEquals(ParryConfig.SPAM_THRESHOLD_MIN, config.shieldSpamThreshold);
         assertEquals(0, config.minStunTicks);
         assertEquals(ParryConfig.MAX_STUN_MAX, config.maxStunTicks);
+        assertEquals(0, config.minShieldDisableTicks);
+        assertEquals(ParryConfig.SHIELD_DISABLE_MAX_MAX, config.maxShieldDisableTicks);
         assertEquals(0, config.maceInterruptionTicks);
         assertEquals(ParryConfig.PING_TOLERANCE_MAX, config.pingToleranceTicks);
         assertEquals(ParryConfig.SPAM_WINDOW_MIN, config.shieldSpamWindowTicks);
@@ -68,6 +76,7 @@ class ParryConfigTest {
         config.normalBlockDamageReduction = 5.0;
         config.shieldPenaltyMultiplier = -1.0;
         config.stunMultiplier = Double.NaN;
+        config.shieldDisableMultiplier = Double.NaN;
         config.maceKnockbackStrength = Double.POSITIVE_INFINITY;
         assertTrue(config.validate());
 
@@ -77,7 +86,8 @@ class ParryConfigTest {
         assertEquals(1.0, config.normalBlockDamageReduction);
         assertEquals(0.0, config.shieldPenaltyMultiplier);
         assertEquals(4.0, config.stunMultiplier); // NaN -> default
-        assertEquals(1.5, config.maceKnockbackStrength); // Infinity -> default
+        assertEquals(8.0, config.shieldDisableMultiplier); // NaN -> default
+        assertEquals(2.0, config.maceKnockbackStrength); // Infinity -> default
     }
 
     @Test
@@ -88,6 +98,16 @@ class ParryConfigTest {
         assertTrue(config.validate());
         assertEquals(40, config.minStunTicks);
         assertEquals(40, config.maxStunTicks);
+    }
+
+    @Test
+    void maxShieldDisableIsRaisedToMinimumShieldDisable() {
+        ParryConfig config = ParryConfig.defaults();
+        config.minShieldDisableTicks = 60;
+        config.maxShieldDisableTicks = 10;
+        assertTrue(config.validate());
+        assertEquals(60, config.minShieldDisableTicks);
+        assertEquals(60, config.maxShieldDisableTicks);
     }
 
     @Test

@@ -54,6 +54,14 @@ public final class ParryRules {
         return (int) Math.max(min, Math.min(max, raw));
     }
 
+    /**
+     * Shield disable duration after a parried melee hit: scales with the incoming damage and is
+     * clamped to the configured minimum and maximum ticks. {@code 0} disables the shield disable.
+     */
+    public static int shieldDisableTicks(float incomingDamage, double multiplier, int minTicks, int maxTicks) {
+        return stunTicks(incomingDamage, multiplier, minTicks, maxTicks);
+    }
+
     /** Shield penalty duration in ticks: vanilla axe disable duration times the configured multiplier. */
     public static int shieldPenaltyTicks(double penaltyMultiplier) {
         if (penaltyMultiplier <= 0.0 || !Double.isFinite(penaltyMultiplier)) {

@@ -13,7 +13,9 @@ public enum FeedbackKind {
     /** The attacker's mace attack was parried, the attacker was knocked back ({@code value} = interruption ticks). */
     MACE_BOUNCED(4),
     /** The player triggered the shield spam penalty ({@code value} = penalty ticks). */
-    SHIELD_PENALTY(5);
+    SHIELD_PENALTY(5),
+    /** The defender's shield was disabled by a Perfect Parry ({@code value} = disable ticks). */
+    SHIELD_DISABLED(6);
 
     private final int id;
 

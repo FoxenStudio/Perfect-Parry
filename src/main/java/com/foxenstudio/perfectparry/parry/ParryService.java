@@ -14,13 +14,19 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.entity.projectile.PersistentProjectileEntity;
+import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
+import net.minecraft.util.TypedActionResult;
+import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.EntityHitResult;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
@@ -49,23 +55,22 @@ public final class ParryService {
 
     public static void onPlayerJoin(ServerPlayerEntity player) {
         PLAYER_STATES.put(player.getUuid(), new ParryState());
-        StunManager.clear(player.getUuid());
+        StunManager.clear(player);
     }
 
     public static void onPlayerLeave(ServerPlayerEntity player) {
         PLAYER_STATES.remove(player.getUuid());
-        StunManager.clear(player.getUuid());
+        StunManager.clear(player);
     }
 
     public static void onPlayerRespawn(ServerPlayerEntity player) {
         // Death and respawn clear raise state, cooldowns and stun so nothing leaks into the new life.
         PLAYER_STATES.put(player.getUuid(), new ParryState());
-        StunManager.clear(player.getUuid());
+        StunManager.clear(player);
     }
 
     public static void onServerStopped() {
         PLAYER_STATES.clear();
-        StunManager.clearAll();
     }
 
     /**
@@ -91,7 +96,6 @@ public final class ParryService {
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
             syncShieldState(player, player.getWorld().getTime());
         }
-        StunManager.prune(server.getOverworld().getTime());
     }
 
     /**
@@ -138,13 +142,41 @@ public final class ParryService {
      */
     public static ActionResult onAttackEntity(PlayerEntity player, World world, Hand hand, Entity target,
                                               @Nullable EntityHitResult hitResult) {
-        if (world.isClient) {
-            return ActionResult.PASS;
-        }
-        if (StunManager.isStunned(player, world.getTime())) {
+        if (StunManager.isStunned(player)) {
             return ActionResult.FAIL;
         }
         return ActionResult.PASS;
+    }
+
+    /** A stunned player cannot use items (shield raise, food, potions, place blocks with items, ...). */
+    public static TypedActionResult<ItemStack> onUseItem(PlayerEntity player, World world, Hand hand) {
+        if (StunManager.isStunned(player)) {
+            return TypedActionResult.fail(player.getStackInHand(hand));
+        }
+        return TypedActionResult.pass(player.getStackInHand(hand));
+    }
+
+    /** A stunned player cannot use blocks (doors, buttons, chests, ...). */
+    public static ActionResult onUseBlock(PlayerEntity player, World world, Hand hand, BlockHitResult hitResult) {
+        if (StunManager.isStunned(player)) {
+            return ActionResult.FAIL;
+        }
+        return ActionResult.PASS;
+    }
+
+    /** A stunned player cannot interact with entities. */
+    public static ActionResult onUseEntity(PlayerEntity player, World world, Hand hand, Entity entity,
+                                           @Nullable EntityHitResult hitResult) {
+        if (StunManager.isStunned(player)) {
+            return ActionResult.FAIL;
+        }
+        return ActionResult.PASS;
+    }
+
+    /** A stunned player cannot break blocks. */
+    public static boolean onBlockBreak(World world, PlayerEntity player, BlockPos pos, BlockState state,
+                                       @Nullable BlockEntity blockEntity) {
+        return !StunManager.isStunned(player);
     }
 
     /**
@@ -174,7 +206,7 @@ public final class ParryService {
 
         // A stunned player cannot land melee attacks, even if the attack packet slipped through.
         if (direct instanceof PlayerEntity attacker && attacker != defender && source.getAttacker() == attacker
-                && StunManager.isStunned(attacker, attacker.getWorld().getTime())) {
+                && StunManager.isStunned(attacker)) {
             return false;
         }
 
@@ -205,7 +237,7 @@ public final class ParryService {
             state.consumeParry();
             state.noteEffectiveBlock();
             if (mace) {
-                MaceParryHandler.onParried(defender, attacker, config);
+                MaceParryHandler.onParried(defender, attacker, amount, config);
             } else {
                 MeleeParryHandler.onParried(defender, attacker, amount, config);
             }

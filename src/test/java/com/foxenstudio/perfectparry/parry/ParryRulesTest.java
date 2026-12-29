@@ -47,6 +47,18 @@ class ParryRulesTest {
     }
 
     @Test
+    void shieldDisableScalesWithDamageAndIsClamped() {
+        // Default: 8 ticks per damage, 20 ticks minimum, 160 ticks (8 s) maximum.
+        assertEquals(48, ParryRules.shieldDisableTicks(6.0F, 8.0, 20, 160));
+        assertEquals(80, ParryRules.shieldDisableTicks(10.0F, 8.0, 20, 160));
+        assertEquals(160, ParryRules.shieldDisableTicks(100.0F, 8.0, 20, 160));
+        assertEquals(20, ParryRules.shieldDisableTicks(1.0F, 8.0, 20, 160));
+        // Multiplier 0 disables the shield disable.
+        assertEquals(0, ParryRules.shieldDisableTicks(6.0F, 0.0, 20, 160));
+        assertEquals(0, ParryRules.shieldDisableTicks(0.0F, 8.0, 20, 160));
+    }
+
+    @Test
     void shieldPenaltyDefaultsToHalfVanillaAxeDisable() {
         assertEquals(100, ParryRules.VANILLA_AXE_DISABLE_TICKS);
         assertEquals(50, ParryRules.shieldPenaltyTicks(0.5));
