@@ -21,8 +21,6 @@ import net.minecraft.util.math.Vec3d;
  * keeps the projectile entity itself (no duplication) and makes the reflection the final result.</p>
  */
 public final class ProjectileReflection {
-    private static final double MIN_SPEED = 0.1;
-    private static final double MAX_SPEED = 10.0;
     /** Arrow gravity is 0.05 blocks/tick^2; half of that is used to compensate the drop. */
     private static final double GRAVITY_COMPENSATION = 0.025;
     private static final double MAX_GRAVITY_COMPENSATION = 2.5;
@@ -68,8 +66,9 @@ public final class ProjectileReflection {
         }
 
         ParryConfig config = ParryConfigManager.get();
-        double baseSpeed = originalSpeed > 0.05 ? originalSpeed : 0.5;
-        double newSpeed = ParryRules.clamp(baseSpeed * config.projectileSpeedMultiplier, MIN_SPEED, MAX_SPEED);
+        // The arrow keeps its original speed with the default multiplier (1.0). The Perfect Parry
+        // bonus is added to damage later (see PersistentProjectileEntityMixin), never to speed.
+        double newSpeed = ParryRules.reflectedArrowSpeed(originalSpeed, config.projectileSpeedMultiplier);
 
         Vec3d releasePos = defender.getPos().add(0.0, defender.getHeight() * 0.75, 0.0);
         Entity originalShooter = projectile.getOwner();

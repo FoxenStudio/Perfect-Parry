@@ -12,7 +12,7 @@
     "sources": "https://github.com/FoxenStudio/Perfect-Parry",
     "issues": "https://github.com/FoxenStudio/Perfect-Parry/issues"
   },
-  "license": "License undecided (see README)",
+  "license": "GPL-3.0-only (code; cover artwork excluded, see README)",
   "icon": "assets/perfect_parry/icon.png",
   "environment": "*",
   "entrypoints": {

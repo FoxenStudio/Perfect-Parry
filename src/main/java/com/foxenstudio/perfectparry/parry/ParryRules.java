@@ -10,6 +10,10 @@ public final class ParryRules {
     public static final int VANILLA_AXE_DISABLE_TICKS = 100;
     /** Every 50 ms of ping grants one extra tick of timing tolerance (up to the configured maximum). */
     public static final int PING_STEP_MS = 50;
+    /** Lower bound for the speed of a reflected arrow. */
+    public static final double REFLECTED_SPEED_MIN = 0.1;
+    /** Upper bound for the speed of a reflected arrow. */
+    public static final double REFLECTED_SPEED_MAX = 10.0;
 
     private ParryRules() {
     }
@@ -68,6 +72,30 @@ public final class ParryRules {
         double current = clamp(currentBonus, 0.0, cap);
         double add = Math.min(Math.max(0.0, bonusPerParry), cap - current);
         return Math.min(cap, current + add);
+    }
+
+    /**
+     * Speed of a reflected arrow: the original speed times the configured speed multiplier, clamped.
+     *
+     * <p>The default multiplier is {@code 1.0}, so the arrow keeps its original speed. The Perfect
+     * Parry damage bonus is never applied here; it is added to damage by
+     * {@link #applyArrowDamageBonus(float, double)}.</p>
+     */
+    public static double reflectedArrowSpeed(double originalSpeed, double speedMultiplier) {
+        double baseSpeed = originalSpeed > 0.05 ? originalSpeed : 0.5;
+        double multiplier = Double.isFinite(speedMultiplier) ? Math.max(0.0, speedMultiplier) : 1.0;
+        return clamp(baseSpeed * multiplier, REFLECTED_SPEED_MIN, REFLECTED_SPEED_MAX);
+    }
+
+    /**
+     * Final damage of an arrow hit: the flat accumulated Perfect Parry bonus is added to the base
+     * damage for the arrow's current speed. The bonus never changes the arrow speed.
+     */
+    public static float applyArrowDamageBonus(float baseDamage, double accumulatedBonus) {
+        if (accumulatedBonus <= 0.0 || !Double.isFinite(accumulatedBonus)) {
+            return baseDamage;
+        }
+        return baseDamage + (float) accumulatedBonus;
     }
 
     public static double clamp(double value, double min, double max) {

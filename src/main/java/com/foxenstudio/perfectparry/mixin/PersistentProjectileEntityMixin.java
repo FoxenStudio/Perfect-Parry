@@ -1,5 +1,6 @@
 package com.foxenstudio.perfectparry.mixin;
 
+import com.foxenstudio.perfectparry.parry.ParryRules;
 import com.foxenstudio.perfectparry.projectile.ParryProjectileData;
 import com.foxenstudio.perfectparry.projectile.ProjectileReflection;
 import net.minecraft.entity.LivingEntity;
@@ -106,10 +107,7 @@ public abstract class PersistentProjectileEntityMixin implements ParryProjectile
             at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/Entity;damage(Lnet/minecraft/entity/damage/DamageSource;F)Z"),
             index = 1)
     private float perfectParry$addArrowBonus(float amount) {
-        if (this.perfectParry$accumulatedArrowBonus <= 0.0) {
-            return amount;
-        }
-        return amount + (float) this.perfectParry$accumulatedArrowBonus;
+        return ParryRules.applyArrowDamageBonus(amount, this.perfectParry$accumulatedArrowBonus);
     }
 
     /**

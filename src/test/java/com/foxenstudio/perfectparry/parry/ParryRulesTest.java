@@ -70,6 +70,51 @@ class ParryRulesTest {
     }
 
     @Test
+    void reflectedArrowSpeedPreservesOriginalSpeedByDefault() {
+        // Default multiplier 1.0: the arrow keeps its original speed, within reflection bounds.
+        assertEquals(2.5, ParryRules.reflectedArrowSpeed(2.5, 1.0));
+        assertEquals(0.5, ParryRules.reflectedArrowSpeed(0.5, 1.0));
+        assertEquals(3.0, ParryRules.reflectedArrowSpeed(3.0, 1.0));
+        // The explicit speed multiplier is the only thing that scales speed.
+        assertEquals(5.0, ParryRules.reflectedArrowSpeed(2.5, 2.0));
+        assertEquals(ParryRules.REFLECTED_SPEED_MIN, ParryRules.reflectedArrowSpeed(2.5, 0.0));
+        assertEquals(ParryRules.REFLECTED_SPEED_MAX, ParryRules.reflectedArrowSpeed(6.0, 5.0));
+        assertEquals(2.5, ParryRules.reflectedArrowSpeed(2.5, Double.NaN));
+        // A near-zero incoming speed uses the fallback speed of 0.5.
+        assertEquals(0.5, ParryRules.reflectedArrowSpeed(0.0, 1.0));
+    }
+
+    @Test
+    void arrowBonusIsFlatDamageNotSpeed() {
+        // The bonus is added to the damage of the hit, on top of the base damage.
+        assertEquals(5.0F, ParryRules.applyArrowDamageBonus(5.0F, 0.0));
+        assertEquals(7.0F, ParryRules.applyArrowDamageBonus(5.0F, 2.0));
+        assertEquals(9.0F, ParryRules.applyArrowDamageBonus(5.0F, 4.0));
+        // Negative or non-finite stored bonuses never reduce damage or break the hit.
+        assertEquals(5.0F, ParryRules.applyArrowDamageBonus(5.0F, -2.0));
+        assertEquals(5.0F, ParryRules.applyArrowDamageBonus(5.0F, Double.NaN));
+        assertEquals(5.0F, ParryRules.applyArrowDamageBonus(5.0F, Double.POSITIVE_INFINITY));
+    }
+
+    @Test
+    void arrowBonusAccumulatesOnDamageWhileSpeedStaysOriginal() {
+        double bonus = 0.0;
+        // First parry: +2 damage, original speed untouched.
+        bonus = ParryRules.accumulateArrowBonus(bonus, 2.0, 4.0);
+        assertEquals(7.0F, ParryRules.applyArrowDamageBonus(5.0F, bonus));
+        assertEquals(2.5, ParryRules.reflectedArrowSpeed(2.5, 1.0));
+        // Second parry: +4 damage in total, original speed untouched.
+        bonus = ParryRules.accumulateArrowBonus(bonus, 2.0, 4.0);
+        assertEquals(9.0F, ParryRules.applyArrowDamageBonus(5.0F, bonus));
+        assertEquals(2.5, ParryRules.reflectedArrowSpeed(2.5, 1.0));
+        // Third parry: capped at +4 damage, original speed untouched.
+        bonus = ParryRules.accumulateArrowBonus(bonus, 2.0, 4.0);
+        assertEquals(4.0, bonus);
+        assertEquals(9.0F, ParryRules.applyArrowDamageBonus(5.0F, bonus));
+        assertEquals(2.5, ParryRules.reflectedArrowSpeed(2.5, 1.0));
+    }
+
+    @Test
     void arrowBonusHandlesEdgeCases() {
         // A per-parry bonus larger than the maximum is capped at the maximum.
         assertEquals(4.0, ParryRules.accumulateArrowBonus(0.0, 10.0, 4.0));

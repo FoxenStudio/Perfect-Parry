@@ -14,15 +14,16 @@
 | **Mod ID** | `perfect_parry` |
 | **Minecraft** | Java Edition 1.21.1 |
 | **Mod loader** | Fabric Loader 0.16.x |
-| **Version** | 0.1.0 (prototype) |
-| **Status** | Playable prototype, in development. Not yet published as a release. |
-| **License** | **Undecided** (see [Credits and License](#credits-and-license)) |
+| **Version** | 0.1.0 |
+| **Status** | First release. Playable prototype; real multiplayer is not yet verified (see [Known limitations](#compatibility-and-known-issues)). |
+| **License** | Code: **GPL-3.0-only**. Cover artwork: separately copyrighted, not GPL (see [Credits and License](#credits-and-license)). |
 
 ---
 
 ## Table of Contents
 
 - [About the Project](#about-the-project)
+- [Download](#download)
 - [Features](#features)
   - [Perfect Parry timing](#perfect-parry-timing)
   - [Arrow reflection and damage accumulation](#arrow-reflection-and-damage-accumulation)
@@ -62,6 +63,18 @@ The project's focus is a stable, configurable, server-authoritative prototype. I
 
 ---
 
+## Download
+
+**Latest release: [Perfect Parry 0.1.0](https://github.com/FoxenStudio/Perfect-Parry/releases/tag/v0.1.0)** (tag `v0.1.0`)
+
+- **Direct JAR download:** [`perfect-parry-0.1.0+1.21.1.jar`](https://github.com/FoxenStudio/Perfect-Parry/releases/download/v0.1.0/perfect-parry-0.1.0+1.21.1.jar)
+- **Release page and notes:** <https://github.com/FoxenStudio/Perfect-Parry/releases/tag/v0.1.0>
+- **SHA-256:** `f96e1ec79e0a4a125fd9f5431df6f3f30c53a14cca6466b28075439943ee6aac`
+- **Requirements:** Minecraft Java Edition 1.21.1, Fabric Loader 0.16.0 or newer, Fabric API for 1.21.1 and Java 21. Cloth Config and Mod Menu are optional client-side extras for the configuration screen. See [Installation](#installation).
+- The release asset is only the compiled mod JAR. The source code is in this repository (`main` branch); no sources JAR or development files are attached to the release.
+
+---
+
 ## Features
 
 All features below are implemented in 0.1.0 and present in the source and the built JAR. What could and could not be verified at runtime is listed in [Testing Performed](#testing-performed).
@@ -80,10 +93,10 @@ All features below are implemented in 0.1.0 and present in the source and the bu
 ### Arrow reflection and damage accumulation
 
 - A Perfect Parry against an arrow cancels the hit and reflects the arrow **directly toward its original shooter** (aimed at the shooter's center, with gravity compensation so the shot flies straight).
-- The arrow keeps its original speed, adjusted by `projectileSpeedMultiplier` (default `1.0`, speed preserved; clamped to 0.1–5.0 in the config).
+- The arrow keeps its original speed. `projectileSpeedMultiplier` (default `1.0`) only scales the reflected speed if an administrator changes it (clamped to 0.1–5.0 in the config). The Perfect Parry bonus never changes the arrow speed.
 - The reflected arrow's owner becomes the parrier, so it can damage the original shooter, and it can be parried again.
-- Every successful parry adds `arrowDamageBonus` (default **+2**) to that projectile. The accumulated bonus is stored on the projectile, persisted in its NBT, and is capped at `maxArrowBonus` (default **+4**). Repeated reflections keep adding the bonus until it reaches the cap and never exceed it.
-- The bonus is applied as extra damage when the reflected arrow hits, on top of the normal arrow damage for its current speed. No new arrows are created; exactly one arrow entity is reflected per parry.
+- Every successful parry adds a **flat damage bonus** of `arrowDamageBonus` (default **+2 damage**, not speed) to that projectile. The accumulated bonus is stored on the projectile, persisted in its NBT, and is capped at `maxArrowBonus` (default **+4 damage**). Repeated reflections keep adding the bonus until it reaches the cap and never exceed it.
+- The bonus is applied as extra damage when the reflected arrow hits, on top of the normal arrow damage for its current speed (base damage + accumulated bonus). No new arrows are created; exactly one arrow entity is reflected per parry.
 - **Reflectable projectiles:** arrows (`ArrowEntity`, including tipped arrows) and spectral arrows. Tridents and other projectiles are not reflected; they use the ordinary block rules below.
 - If `projectileReflectionEnabled` is `false`, a Perfect Parry against an arrow simply blocks it cleanly: damage is cancelled and the arrow is deflected with vanilla behavior. No reflection, no speed change, no damage bonus.
 
@@ -304,9 +317,8 @@ The mod must be installed on the **server** (the gameplay logic is server-side).
 
 1. Install **Fabric Loader** for Minecraft 1.21.1 (the official Fabric installer).
 2. Download **Fabric API** for 1.21.1 and place it in your `mods` folder.
-3. Get the **Perfect Parry** JAR (`perfect-parry-0.1.0.jar`):
-   - 0.1.0 is **not yet published as a release**. Build it from source (see [Development](#development)) — the file is produced at `build/libs/perfect-parry-0.1.0.jar`. A GitHub Release will be created once the prototype is approved for release.
-4. Place `perfect-parry-0.1.0.jar` in the `mods` folder:
+3. Get the **Perfect Parry** JAR: download [`perfect-parry-0.1.0+1.21.1.jar`](https://github.com/FoxenStudio/Perfect-Parry/releases/download/v0.1.0/perfect-parry-0.1.0+1.21.1.jar) from the [v0.1.0 release](https://github.com/FoxenStudio/Perfect-Parry/releases/tag/v0.1.0). To build it yourself instead, see [Development](#development); the build produces `build/libs/perfect-parry-0.1.0.jar`.
+4. Place `perfect-parry-0.1.0+1.21.1.jar` in the `mods` folder:
    - client: `.minecraft/mods/` (or your launcher's profile folder `mods/`),
    - server: the server's `mods/` folder next to `fabric-server-launch.jar`.
 5. Optional, client only: add **Cloth Config** and **Mod Menu** for 1.21.1 to the `mods` folder to get the in-game configuration screen. Without them the mod works fully and is configured through `config/perfect_parry.json`.
@@ -334,7 +346,7 @@ gradlew.bat build
 ./gradlew build
 ```
 
-Result: `build/libs/perfect-parry-0.1.0.jar` (plus a `-sources.jar`).
+Result: `build/libs/perfect-parry-0.1.0.jar` (plus a `-sources.jar`). The GitHub release asset is the same mod JAR with the Minecraft version in its name: `perfect-parry-0.1.0+1.21.1.jar`.
 
 Other Gradle tasks:
 
@@ -400,7 +412,7 @@ perfect-parry/
 │   ├── fabric.mod.json                   Mod metadata
 │   ├── perfect_parry.mixins.json         Mixin configuration
 │   └── assets/perfect_parry/…            Icon and en_us language file
-└── src/test/java/com/foxenstudio/perfectparry/  Unit tests (30 tests)
+└── src/test/java/com/foxenstudio/perfectparry/  Unit tests (33 tests)
 ```
 
 ### Mixins
@@ -438,9 +450,9 @@ This section states exactly what was and was not verified.
 
 ### Automated checks (passed)
 
-1. **`./gradlew clean build`** — compiles, runs the unit tests and builds `build/libs/perfect-parry-0.1.0.jar` (about 185 KiB, with refmap). Result: **BUILD SUCCESSFUL**, 30 unit tests, 0 failures, 0 skipped.
+1. **`./gradlew clean build`** — compiles, runs the unit tests and builds `build/libs/perfect-parry-0.1.0.jar` (about 185 KiB, with refmap). Result: **BUILD SUCCESSFUL**, 33 unit tests, 0 failures, 0 skipped.
    - `ParryConfigTest` (8): defaults valid, JSON round trip, partial/invalid/null JSON handled, out-of-range integers clamped, out-of-range and NaN doubles clamped or reset to defaults, `maxStunTicks` raised to `minStunTicks`, null difficulty falls back to Normal, `copy()` is independent.
-   - `ParryRulesTest` (6): parry window includes both boundaries, ping tolerance is bounded, stun scales with damage and is clamped, penalty defaults to half the vanilla axe disable, arrow bonus accumulates +2 then +4 and never exceeds the maximum, arrow bonus edge cases.
+   - `ParryRulesTest` (9): parry window includes both boundaries, ping tolerance is bounded, stun scales with damage and is clamped, penalty defaults to half the vanilla axe disable, arrow bonus accumulates +2 then +4 and never exceeds the maximum, arrow bonus edge cases, reflected arrow speed preserves the original speed by default, the arrow bonus is flat damage and never changes speed, and the bonus accumulates on damage while the speed stays at the original value.
    - `ParryStateTest` (6): parry only inside the window after a raise, one parry per raise (consumed parry blocks further parries until the shield is raised again), effective block and punishment reset behavior, reset clears everything.
    - `ShieldSpamTrackerTest` (7): five quick toggles trigger the penalty, holding longer than the minimum hold never counts, holding exactly the minimum hold counts as quick, lowering without a tracked raise is not counted, an effective block resets the streak, old toggles expire, a zero threshold disables the penalty; the penalty triggers only once and does not re-trigger while active.
    - `DummyDifficultyTest` (3): Easy ×2, Normal ×1, Hard ×0.5, window is always at least 1 tick, difficulty ids parse leniently.
@@ -451,7 +463,7 @@ This section states exactly what was and was not verified.
    - a second hit in the same shield raise is an ordinary block (no second parry, no stun);
    - an ordinary block after the window blocks damage without a stun, and the guard lowers when the threat is gone;
    - mace Perfect Parry cancels the hit, knocks the attacker away (+X, velocity 1.0), interrupts for 40 ticks;
-   - arrow Perfect Parry reflects the arrow back toward the shooter (+2 stored bonus, speed 2.41 from 2.5 initial, owner = parrier, dummy unharmed); the reflected arrow hits the shooter for base damage + bonus (5 → 7 damage on a 10-health cow);
+   - arrow Perfect Parry reflects the arrow back toward the shooter (+2 stored damage bonus, owner = parrier, dummy unharmed); the reflected arrow hits the shooter for base damage + bonus (5 → 7 damage on a 10-health cow); the measured reflected speed (2.41 from 2.5 initial) is vanilla projectile drag, not a parry bonus — the bonus is damage only;
    - ordinary block with `normalBlockDamageReduction = 0.5` deals exactly half of a 6-damage arrow hit (3.0), with 1.0 it deals 0.0, no stun in either case;
    - commands through the real command dispatcher: `/pp dummy difficulty hard` → window 4, a hit 6+ ticks after the guard raise is an ordinary block; `/pp dummy difficulty easy` → window 16, a hit 11+ ticks after the guard raise is still a Perfect Parry (24-tick stun); `/pp dummy difficulty normal` restores window 8; `/pp dummy remove` discards the entity; `/pp config reload` reloads the file;
    - dummy removed cleanly.
@@ -464,6 +476,7 @@ This section states exactly what was and was not verified.
 - **Attack blocking via `AttackEntityCallback` for a stunned player in real play**: the stun state and its duration were verified; an actual left-click attack by a stunned player was not performed by a human (the fake player does not click).
 - **Player death, respawn, disconnect and shield switching during a parry**: handled in code (state is reset on join, respawn, disconnect and server stop; stun entries expire and are pruned) but not individually exercised at runtime.
 - **Repeated reflection of the same arrow** (parry → reflect → parried again → cap at +4): the accumulation rule and the cap are unit-tested; on the server only a single reflection (one parry, +2) was run. A second reflection of the same arrow was not driven, and no projectile duplication was observed in that single-reflection run.
+- **Exact reflected arrow speed in live flight**: the default multiplier preserves the original speed by construction and is unit-tested (`ParryRules.reflectedArrowSpeed`); the speed of a reflected arrow in a live server run was not measured, only the stored damage bonus (+2) was observed (5 → 7 damage).
 - **Dummy difficulty persistence across save/reload** and **dummy behaviour for tridents or other non-arrow projectiles** were not run on the server; the NBT save/load and the arrow-only filter exist in code.
 
 ---
@@ -479,7 +492,7 @@ This section states exactly what was and was not verified.
 - **The dummy is a testing tool.** It never fights back, never dies, never loses shield durability and is not balanced for survival gameplay.
 - **Log line on startup:** `No data fixer registered for perfect_parry:parry_dummy` appears as an ERROR in the log. It is the standard harmless Fabric/vanilla notice for a custom entity and can be ignored.
 - **Config screen is optional.** Without Cloth Config and Mod Menu the config is edited through `config/perfect_parry.json` only.
-- **No release published yet.** Version 0.1.0 is a prototype; the JAR must be built from source until a release is created.
+- **Cover artwork is not open source.** GPL-3.0 covers the mod code only. The cover image (`assets/cover.png`) and the mod icon remain separately copyrighted by Foxen Studio, all rights reserved, and are not licensed under GPL-3.0.
 - **Not yet verified on a real client or with real remote players** — see [Testing Performed](#testing-performed).
 
 ---
@@ -488,14 +501,13 @@ This section states exactly what was and was not verified.
 
 Planned milestones. None of these are implemented in 0.1.0; they are listed to show direction, not as promises.
 
-- **0.1.x — prototype hardening**
+- **0.1.x — hardening after the first release**
   - Test with a real game client and two or more players on a dedicated server with variable latency.
   - Verify the Cloth Config screen and the action bar feedback visually.
-  - Tune the default values from play-testing data.
-- **0.2 — release preparation**
-  - A release process: versioned GitHub Releases with the JAR, once the prototype is approved for release.
-  - Tuning from play-testing data and any fixes found in real multiplayer sessions.
-  - Chosen project license and contribution guidelines.
+  - Fix issues found in real play and tune the default values from play-testing data.
+- **0.2 — planned**
+  - Play-testing driven balance changes and any fixes that need a config or mechanic change.
+  - Contribution guidelines, if external contributions are accepted.
 - **Later / under consideration** (not started, not promised)
   - Spears and other weapon interactions (explicitly out of scope for 0.1.0).
   - Optional settings for mob attackers and additional feedback channels, only if play-testing shows a need.
@@ -508,13 +520,23 @@ Planned milestones. None of these are implemented in 0.1.0; they are listed to s
 - **Built with:** [Fabric](https://fabricmc.net/) (Fabric Loader, Fabric API, Fabric Loom), [Cloth Config](https://modrinth.com/mod/cloth-config) and [Mod Menu](https://modrinth.com/mod/modmenu) as optional configuration dependencies.
 - **Cover image:** supplied by Foxen Studio and used unmodified as `assets/cover.png`.
 
-**License: undecided.**
+### Mod code: GNU General Public License v3.0
 
-No license has been chosen for Perfect Parry yet. Until Foxen Studio approves one, the project is "all rights reserved" by default: do not redistribute, publish forks, or reuse the source or the cover image without permission. The `fabric.mod.json` license field and this section will be updated once a license is selected.
+Perfect Parry's source code and compiled mod JAR are licensed under the **GNU General Public License, version 3.0 only (GPL-3.0-only)**. The complete license text is in the root [`LICENSE`](LICENSE) file. The mod metadata (`src/main/resources/fabric.mod.json`) declares `GPL-3.0-only`.
+
+You may use, study, share and modify the mod under the terms of that license. If you distribute the mod or a modified version, you must provide the source code under the same license and keep the license notices. The license includes no warranty.
+
+### Cover artwork: not covered by GPL-3.0
+
+The cover image (`assets/cover.png`) and the mod icon are **not** licensed under GPL-3.0. They remain separately copyrighted by Foxen Studio, all rights reserved, and appear in this repository and in the mod JAR only to identify the project. Do not reuse, redistribute or modify the artwork without permission from Foxen Studio.
+
+### Third-party components
+
+Fabric Loader, Fabric API, Fabric Loom, Cloth Config and Mod Menu are separate projects under their own licenses. They are not bundled in the Perfect Parry JAR. Cloth Config and Mod Menu are optional, separate downloads for the configuration screen.
 
 ---
 
 ## Contribution and Feedback
 
 - **Bug reports and suggestions:** please open an issue at <https://github.com/FoxenStudio/Perfect-Parry/issues>. Include your Minecraft version, Fabric Loader version, Fabric API version, the relevant part of `config/perfect_parry.json`, and what you expected versus what happened. Logs and screenshots help.
-- **Contributions:** the license has not been decided yet, so external code contributions cannot be accepted until a license is in place. In the meantime, well-described bug reports, test results (especially multiplayer and latency results) and balance suggestions are welcome in the issue tracker.
+- **Contributions:** the project is licensed under GPL-3.0-only. Contributions are welcome under the same license; by submitting a pull request you agree that your contribution is licensed under GPL-3.0-only. Please open an issue first for larger changes. Well-described bug reports, test results (especially multiplayer and latency results) and balance suggestions are also welcome in the issue tracker.
