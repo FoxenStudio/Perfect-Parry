@@ -49,9 +49,7 @@ public final class DummyParryBrain {
             face(dummy, target);
         }
 
-        boolean shieldAllowed = mode == DummyMode.DEFENSIVE
-                || mode == DummyMode.BALANCED
-                || (mode == DummyMode.TRAINING && !dummy.isTrainingAggressive());
+        boolean shieldAllowed = DummyCombatRules.shouldUseShield(mode, dummy.isTrainingAggressive());
         boolean shieldUsable = shieldAllowed && !dummy.isShieldDisabled();
         int window = dummy.getDifficulty().adjustWindow(config.parryWindowTicks);
 
@@ -68,13 +66,12 @@ public final class DummyParryBrain {
             }
         }
 
-        boolean combatActive = config.dummyAiEnabled && target != null && mode != DummyMode.PASSIVE;
+        boolean combatActive = config.dummyAiEnabled && target != null && DummyCombatRules.shouldMove(mode);
         if (!combatActive) {
             dummy.getNavigation().stop();
         } else {
             double distance = dummy.distanceTo(target);
-            boolean attacks = mode == DummyMode.AGGRESSIVE || mode == DummyMode.BALANCED
-                    || mode == DummyMode.TRAINING;
+            boolean attacks = DummyCombatRules.shouldAttack(mode);
             if (attacks) {
                 if (distance > APPROACH_DISTANCE) {
                     dummy.getNavigation().startMovingTo(target, CHASE_SPEED);

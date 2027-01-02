@@ -266,8 +266,7 @@ public class ParryDummyEntity extends PathAwareEntity {
             return;
         }
 
-        double configured = Double.isFinite(config.dummyAttackDamage) ? Math.max(0.0, config.dummyAttackDamage) : 0.0;
-        float damage = (float) (configured * this.getDifficulty().getDamageMultiplier());
+        float damage = DummyCombatRules.attackDamage(config.dummyAttackDamage, this.getDifficulty(), false);
         if (damage > 0.0F && Float.isFinite(damage)) {
             target.damage(this.getDamageSources().mobAttack(this), damage);
             this.playSound(SoundEvents.ENTITY_PLAYER_ATTACK_STRONG, 0.8F, 1.0F);
