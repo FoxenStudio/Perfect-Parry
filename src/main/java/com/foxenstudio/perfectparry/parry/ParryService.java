@@ -4,10 +4,12 @@ import com.foxenstudio.perfectparry.config.ParryConfig;
 import com.foxenstudio.perfectparry.config.ParryConfigManager;
 import com.foxenstudio.perfectparry.dummy.ParryDummyEntity;
 import com.foxenstudio.perfectparry.mace.MaceParryHandler;
+import com.foxenstudio.perfectparry.mace.MaceShieldBreakHandler;
 import com.foxenstudio.perfectparry.melee.MeleeParryHandler;
 import com.foxenstudio.perfectparry.network.FeedbackKind;
 import com.foxenstudio.perfectparry.network.ModNetworking;
 import com.foxenstudio.perfectparry.projectile.ProjectileReflection;
+import com.foxenstudio.perfectparry.sound.CombatSounds;
 import com.foxenstudio.perfectparry.stun.StunManager;
 import com.foxenstudio.perfectparry.util.ShieldUtils;
 import net.minecraft.entity.Entity;
@@ -31,6 +33,7 @@ import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -45,6 +48,14 @@ import java.util.UUID;
  */
 public final class ParryService {
     private static final Map<UUID, ParryState> PLAYER_STATES = new HashMap<>();
+    /**
+     * Shield disables that must be applied after the current damage call finishes. Used by the mace
+     * shield break so vanilla still blocks the hit that broke the shield, then the shield drops.
+     */
+    private static final Map<LivingEntity, PendingShieldDisable> PENDING_SHIELD_DISABLES = new LinkedHashMap<>();
+
+    private record PendingShieldDisable(int ticks, FeedbackKind feedbackKind) {
+    }
 
     private ParryService() {
     }
@@ -71,6 +82,7 @@ public final class ParryService {
 
     public static void onServerStopped() {
         PLAYER_STATES.clear();
+        PENDING_SHIELD_DISABLES.clear();
     }
 
     /**
@@ -93,8 +105,25 @@ public final class ParryService {
     // ------------------------------------------------------------------
 
     public static void onServerTick(MinecraftServer server) {
+        applyPendingShieldDisables();
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
             syncShieldState(player, player.getWorld().getTime());
+        }
+    }
+
+    /** Applies shield disables that were queued after the previous damage call (mace shield break). */
+    private static void applyPendingShieldDisables() {
+        if (PENDING_SHIELD_DISABLES.isEmpty()) {
+            return;
+        }
+        Map<LivingEntity, PendingShieldDisable> pending = new LinkedHashMap<>(PENDING_SHIELD_DISABLES);
+        PENDING_SHIELD_DISABLES.clear();
+        for (Map.Entry<LivingEntity, PendingShieldDisable> entry : pending.entrySet()) {
+            LivingEntity entity = entry.getKey();
+            if (entity == null || entity.isRemoved()) {
+                continue;
+            }
+            ShieldUtils.disableShield(entity, entry.getValue().ticks(), entry.getValue().feedbackKind());
         }
     }
 
@@ -121,6 +150,12 @@ public final class ParryService {
         return penaltyTicks;
     }
 
+    private static void queueShieldDisable(LivingEntity defender, int ticks, FeedbackKind feedbackKind) {
+        PendingShieldDisable existing = PENDING_SHIELD_DISABLES.get(defender);
+        int merged = existing == null ? ticks : Math.max(existing.ticks(), ticks);
+        PENDING_SHIELD_DISABLES.put(defender, new PendingShieldDisable(merged, feedbackKind));
+    }
+
     private static void applyShieldPenalty(LivingEntity entity, int penaltyTicks) {
         if (entity instanceof ServerPlayerEntity player) {
             // Same mechanism vanilla uses for axe disables: a shield item cooldown.
@@ -130,6 +165,7 @@ public final class ParryService {
         } else if (entity instanceof ParryDummyEntity dummy) {
             dummy.clearActiveItem();
         }
+        CombatSounds.playShieldSpamPenalty(entity);
     }
 
     // ------------------------------------------------------------------
@@ -225,6 +261,7 @@ public final class ParryService {
                     && ProjectileReflection.armReflection(projectile, defender, config);
             state.consumeParry();
             state.noteEffectiveBlock();
+            CombatSounds.playPerfectParry(defender);
             ModNetworking.sendFeedback(defender,
                     reflected ? FeedbackKind.PERFECT_PARRY_PROJECTILE : FeedbackKind.PERFECT_PARRY, 0);
             return false;
@@ -236,12 +273,25 @@ public final class ParryService {
             boolean mace = config.maceInteractionEnabled && MaceParryHandler.isMaceAttack(attacker);
             state.consumeParry();
             state.noteEffectiveBlock();
+            CombatSounds.playPerfectParry(defender);
             if (mace) {
                 MaceParryHandler.onParried(defender, attacker, amount, config);
             } else {
                 MeleeParryHandler.onParried(defender, attacker, amount, config);
             }
             return false;
+        }
+
+        // 2b) Mace shield break: a mace that hits a raised shield without a Perfect Parry disables
+        //     the shield, like an axe. Duration scales with fall distance and shield durability.
+        if (config.maceShieldBreakEnabled && isDirectMelee(source, defender)
+                && MaceParryHandler.isMaceAttack((LivingEntity) direct) && defender.blockedByShield(source)) {
+            int breakTicks = MaceShieldBreakHandler.computeShieldBreakTicks(defender, (LivingEntity) direct, config);
+            if (breakTicks > 0) {
+                // Deferred: vanilla must still block this hit with the shield before it drops.
+                queueShieldDisable(defender, breakTicks, FeedbackKind.MACE_SHIELD_BROKEN);
+                CombatSounds.playMaceShieldBreak(defender);
+            }
         }
 
         // 3) Everything else is an ordinary shield block, handled by vanilla.

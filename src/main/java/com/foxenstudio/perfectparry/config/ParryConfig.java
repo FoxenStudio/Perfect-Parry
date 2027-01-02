@@ -1,6 +1,7 @@
 package com.foxenstudio.perfectparry.config;
 
 import com.foxenstudio.perfectparry.dummy.DummyDifficulty;
+import com.foxenstudio.perfectparry.dummy.DummyMode;
 import com.foxenstudio.perfectparry.parry.ParryRules;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -50,6 +51,20 @@ public final class ParryConfig {
     public static final int SHIELD_DISABLE_MIN_MAX = 400;
     public static final int SHIELD_DISABLE_MAX_MIN = 0;
     public static final int SHIELD_DISABLE_MAX_MAX = 400;
+    public static final int MACE_SHIELD_BREAK_MIN_TICKS = 0;
+    public static final int MACE_SHIELD_BREAK_MAX_TICKS = 400;
+    public static final double MACE_FALL_HALF_MIN = 0.5;
+    public static final double MACE_FALL_HALF_MAX = 100.0;
+    public static final double MACE_DURABILITY_WEIGHT_MIN = 0.0;
+    public static final double MACE_DURABILITY_WEIGHT_MAX = 1.0;
+    public static final double DUMMY_ATTACK_DAMAGE_MIN = 0.0;
+    public static final double DUMMY_ATTACK_DAMAGE_MAX = 100.0;
+    public static final int DUMMY_ATTACK_COOLDOWN_MIN = 5;
+    public static final int DUMMY_ATTACK_COOLDOWN_MAX = 200;
+    public static final double DUMMY_AGGRO_RANGE_MIN = 3.0;
+    public static final double DUMMY_AGGRO_RANGE_MAX = 64.0;
+    public static final double SOUND_VOLUME_MIN = 0.0;
+    public static final double SOUND_VOLUME_MAX = 2.0;
 
     // Required gameplay settings.
     public boolean parryEnabled = true;
@@ -70,6 +85,11 @@ public final class ParryConfig {
     public boolean maceInteractionEnabled = true;
     public double maceKnockbackStrength = 2.0;
     public int maceInterruptionTicks = 40;
+    public boolean maceShieldBreakEnabled = true;
+    public int maceShieldBreakMinTicks = 40;
+    public int maceShieldBreakMaxTicks = 160;
+    public double maceShieldBreakFallHalfDistance = 5.0;
+    public double maceShieldBreakDurabilityWeight = 0.3;
 
     // Additional gameplay settings.
     public int pingToleranceTicks = 4;
@@ -78,6 +98,21 @@ public final class ParryConfig {
     public boolean feedbackMessagesEnabled = true;
     public DummyDifficulty dummyDefaultDifficulty = DummyDifficulty.NORMAL;
     public boolean stunEffectEnabled = true;
+
+    // Dummy AI settings.
+    public boolean dummyAiEnabled = true;
+    public DummyMode dummyDefaultMode = DummyMode.BALANCED;
+    public double dummyAttackDamage = 4.0;
+    public int dummyAttackCooldownTicks = 20;
+    public double dummyAggroRange = 16.0;
+
+    // Combat sound settings.
+    public boolean combatSoundsEnabled = true;
+    public double soundVolume = 1.0;
+    public boolean parrySoundEnabled = true;
+    public boolean stunSoundEnabled = true;
+    public boolean shieldSpamSoundEnabled = true;
+    public boolean maceShieldBreakSoundEnabled = true;
 
     public static ParryConfig defaults() {
         return new ParryConfig();
@@ -171,12 +206,54 @@ public final class ParryConfig {
         changed |= intValue != this.maceInterruptionTicks;
         this.maceInterruptionTicks = intValue;
 
+        intValue = ParryRules.clamp(this.maceShieldBreakMinTicks, MACE_SHIELD_BREAK_MIN_TICKS, MACE_SHIELD_BREAK_MAX_TICKS);
+        changed |= intValue != this.maceShieldBreakMinTicks;
+        this.maceShieldBreakMinTicks = intValue;
+
+        intValue = ParryRules.clamp(this.maceShieldBreakMaxTicks, MACE_SHIELD_BREAK_MIN_TICKS, MACE_SHIELD_BREAK_MAX_TICKS);
+        changed |= intValue != this.maceShieldBreakMaxTicks;
+        this.maceShieldBreakMaxTicks = intValue;
+        if (this.maceShieldBreakMaxTicks < this.maceShieldBreakMinTicks) {
+            this.maceShieldBreakMaxTicks = this.maceShieldBreakMinTicks;
+            changed = true;
+        }
+
+        doubleValue = fixDouble(this.maceShieldBreakFallHalfDistance, MACE_FALL_HALF_MIN, MACE_FALL_HALF_MAX, 5.0);
+        changed |= doubleValue != this.maceShieldBreakFallHalfDistance;
+        this.maceShieldBreakFallHalfDistance = doubleValue;
+
+        doubleValue = fixDouble(this.maceShieldBreakDurabilityWeight, MACE_DURABILITY_WEIGHT_MIN,
+                MACE_DURABILITY_WEIGHT_MAX, 0.3);
+        changed |= doubleValue != this.maceShieldBreakDurabilityWeight;
+        this.maceShieldBreakDurabilityWeight = doubleValue;
+
+        doubleValue = fixDouble(this.dummyAttackDamage, DUMMY_ATTACK_DAMAGE_MIN, DUMMY_ATTACK_DAMAGE_MAX, 4.0);
+        changed |= doubleValue != this.dummyAttackDamage;
+        this.dummyAttackDamage = doubleValue;
+
+        intValue = ParryRules.clamp(this.dummyAttackCooldownTicks, DUMMY_ATTACK_COOLDOWN_MIN, DUMMY_ATTACK_COOLDOWN_MAX);
+        changed |= intValue != this.dummyAttackCooldownTicks;
+        this.dummyAttackCooldownTicks = intValue;
+
+        doubleValue = fixDouble(this.dummyAggroRange, DUMMY_AGGRO_RANGE_MIN, DUMMY_AGGRO_RANGE_MAX, 16.0);
+        changed |= doubleValue != this.dummyAggroRange;
+        this.dummyAggroRange = doubleValue;
+
+        doubleValue = fixDouble(this.soundVolume, SOUND_VOLUME_MIN, SOUND_VOLUME_MAX, 1.0);
+        changed |= doubleValue != this.soundVolume;
+        this.soundVolume = doubleValue;
+
         intValue = ParryRules.clamp(this.pingToleranceTicks, PING_TOLERANCE_MIN, PING_TOLERANCE_MAX);
         changed |= intValue != this.pingToleranceTicks;
         this.pingToleranceTicks = intValue;
 
         if (this.dummyDefaultDifficulty == null) {
             this.dummyDefaultDifficulty = DummyDifficulty.NORMAL;
+            changed = true;
+        }
+
+        if (this.dummyDefaultMode == null) {
+            this.dummyDefaultMode = DummyMode.BALANCED;
             changed = true;
         }
 
@@ -203,12 +280,28 @@ public final class ParryConfig {
         copy.maceInteractionEnabled = this.maceInteractionEnabled;
         copy.maceKnockbackStrength = this.maceKnockbackStrength;
         copy.maceInterruptionTicks = this.maceInterruptionTicks;
+        copy.maceShieldBreakEnabled = this.maceShieldBreakEnabled;
+        copy.maceShieldBreakMinTicks = this.maceShieldBreakMinTicks;
+        copy.maceShieldBreakMaxTicks = this.maceShieldBreakMaxTicks;
+        copy.maceShieldBreakFallHalfDistance = this.maceShieldBreakFallHalfDistance;
+        copy.maceShieldBreakDurabilityWeight = this.maceShieldBreakDurabilityWeight;
         copy.pingToleranceTicks = this.pingToleranceTicks;
         copy.shieldSpamWindowTicks = this.shieldSpamWindowTicks;
         copy.shieldSpamMinHoldTicks = this.shieldSpamMinHoldTicks;
         copy.feedbackMessagesEnabled = this.feedbackMessagesEnabled;
         copy.dummyDefaultDifficulty = this.dummyDefaultDifficulty;
         copy.stunEffectEnabled = this.stunEffectEnabled;
+        copy.dummyAiEnabled = this.dummyAiEnabled;
+        copy.dummyDefaultMode = this.dummyDefaultMode;
+        copy.dummyAttackDamage = this.dummyAttackDamage;
+        copy.dummyAttackCooldownTicks = this.dummyAttackCooldownTicks;
+        copy.dummyAggroRange = this.dummyAggroRange;
+        copy.combatSoundsEnabled = this.combatSoundsEnabled;
+        copy.soundVolume = this.soundVolume;
+        copy.parrySoundEnabled = this.parrySoundEnabled;
+        copy.stunSoundEnabled = this.stunSoundEnabled;
+        copy.shieldSpamSoundEnabled = this.shieldSpamSoundEnabled;
+        copy.maceShieldBreakSoundEnabled = this.maceShieldBreakSoundEnabled;
         return copy;
     }
 

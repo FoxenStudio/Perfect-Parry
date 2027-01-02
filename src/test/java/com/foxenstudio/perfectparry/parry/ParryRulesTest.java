@@ -59,6 +59,54 @@ class ParryRulesTest {
     }
 
     @Test
+    void maceShieldBreakStaysInRangeAndScalesWithFallDistance() {
+        // Defaults: 40..160 ticks (2..8 s), half-distance 5 blocks, durability weight 0.3.
+        // No fall, fresh shield -> minimum 2 s.
+        assertEquals(40, ParryRules.maceShieldBreakTicks(0.0F, 336, 336, 40, 160, 5.0, 0.3));
+        // Higher falls never decrease the duration and stay within the bounds.
+        int previous = 0;
+        for (int fall = 0; fall <= 50; fall++) {
+            int ticks = ParryRules.maceShieldBreakTicks(fall, 336, 336, 40, 160, 5.0, 0.3);
+            assertTrue(ticks >= 40 && ticks <= 160);
+            assertTrue(ticks >= previous, "fall " + fall + " produced a shorter duration");
+            previous = ticks;
+        }
+        // 10-block fall (saturated fall factor 1) on a fresh shield: weighted 0.7 -> 124 ticks.
+        int tenBlocks = ParryRules.maceShieldBreakTicks(10.0F, 336, 336, 40, 160, 5.0, 0.3);
+        assertEquals(124, tenBlocks);
+        // Same fall on a half-durability shield is stronger (durability factor 0.5 -> 0.15 extra).
+        int halfDurability = ParryRules.maceShieldBreakTicks(10.0F, 168, 336, 40, 160, 5.0, 0.3);
+        assertEquals(142, halfDurability);
+        assertTrue(halfDurability > tenBlocks);
+        // A 5-block fall is exactly half of the saturated fall factor.
+        assertEquals(82, ParryRules.maceShieldBreakTicks(5.0F, 336, 336, 40, 160, 5.0, 0.3));
+        // Broken shield with a huge fall reaches the 8 s cap.
+        assertEquals(160, ParryRules.maceShieldBreakTicks(500.0F, 0, 336, 40, 160, 5.0, 0.3));
+    }
+
+    @Test
+    void maceShieldBreakHandlesEdgeCases() {
+        // Negative, NaN or infinite fall is treated as no fall.
+        assertEquals(40, ParryRules.maceShieldBreakTicks(-5.0F, 336, 336, 40, 160, 5.0, 0.3));
+        assertEquals(40, ParryRules.maceShieldBreakTicks(Float.NaN, 336, 336, 40, 160, 5.0, 0.3));
+        assertEquals(40, ParryRules.maceShieldBreakTicks(Float.POSITIVE_INFINITY, 336, 336, 40, 160, 5.0, 0.3));
+        // Unknown durability (max <= 0) only uses the fall factor.
+        assertEquals(40, ParryRules.maceShieldBreakTicks(0.0F, 0, 0, 40, 160, 5.0, 0.3));
+        // Remaining durability is clamped into [0, max].
+        assertEquals(ParryRules.maceShieldBreakTicks(10.0F, 0, 336, 40, 160, 5.0, 0.3),
+                ParryRules.maceShieldBreakTicks(10.0F, -50, 336, 40, 160, 5.0, 0.3));
+        assertEquals(ParryRules.maceShieldBreakTicks(10.0F, 336, 336, 40, 160, 5.0, 0.3),
+                ParryRules.maceShieldBreakTicks(10.0F, 9999, 336, 40, 160, 5.0, 0.3));
+        // Invalid half-distance or weight falls back to a safe value; weight is clamped to [0, 1].
+        assertEquals(40, ParryRules.maceShieldBreakTicks(0.0F, 168, 336, 40, 160, 0.0, 0.0));
+        assertEquals(160, ParryRules.maceShieldBreakTicks(10.0F, 0, 336, 40, 160, 5.0, 5.0));
+        // A zero range disables the scaling and returns the minimum.
+        assertEquals(0, ParryRules.maceShieldBreakTicks(5.0F, 0, 336, 0, 0, 5.0, 0.3));
+        // Reversed bounds are normalized so the result never exceeds the larger value.
+        assertEquals(160, ParryRules.maceShieldBreakTicks(1.0F, 336, 336, 160, 40, 5.0, 0.3));
+    }
+
+    @Test
     void shieldPenaltyDefaultsToHalfVanillaAxeDisable() {
         assertEquals(100, ParryRules.VANILLA_AXE_DISABLE_TICKS);
         assertEquals(50, ParryRules.shieldPenaltyTicks(0.5));

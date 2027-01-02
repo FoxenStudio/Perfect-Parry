@@ -4,6 +4,7 @@ import com.foxenstudio.perfectparry.config.ClientPreferences;
 import com.foxenstudio.perfectparry.config.ParryConfig;
 import com.foxenstudio.perfectparry.config.ParryConfigManager;
 import com.foxenstudio.perfectparry.dummy.DummyDifficulty;
+import com.foxenstudio.perfectparry.dummy.DummyMode;
 import com.foxenstudio.perfectparry.network.ClientConfigCache;
 import me.shedaniel.clothconfig2.api.ConfigBuilder;
 import me.shedaniel.clothconfig2.api.ConfigCategory;
@@ -120,6 +121,25 @@ public final class ConfigScreens {
                         ParryConfig.MACE_INTERRUPTION_MIN, ParryConfig.MACE_INTERRUPTION_MAX)
                 .setDefaultValue(40).setTooltip(tooltip("mace_interruption_ticks"))
                 .setSaveConsumer(v -> working.maceInterruptionTicks = v).build());
+        melee.addEntry(eb.startBooleanToggle(label("mace_shield_break_enabled"), working.maceShieldBreakEnabled)
+                .setDefaultValue(true).setTooltip(tooltip("mace_shield_break_enabled"))
+                .setSaveConsumer(v -> working.maceShieldBreakEnabled = v).build());
+        melee.addEntry(eb.startIntSlider(label("mace_shield_break_min_ticks"), working.maceShieldBreakMinTicks,
+                        ParryConfig.MACE_SHIELD_BREAK_MIN_TICKS, ParryConfig.MACE_SHIELD_BREAK_MAX_TICKS)
+                .setDefaultValue(40).setTooltip(tooltip("mace_shield_break_min_ticks"))
+                .setSaveConsumer(v -> working.maceShieldBreakMinTicks = v).build());
+        melee.addEntry(eb.startIntSlider(label("mace_shield_break_max_ticks"), working.maceShieldBreakMaxTicks,
+                        ParryConfig.MACE_SHIELD_BREAK_MIN_TICKS, ParryConfig.MACE_SHIELD_BREAK_MAX_TICKS)
+                .setDefaultValue(160).setTooltip(tooltip("mace_shield_break_max_ticks"))
+                .setSaveConsumer(v -> working.maceShieldBreakMaxTicks = v).build());
+        melee.addEntry(eb.startDoubleField(label("mace_shield_break_fall_half_distance"), working.maceShieldBreakFallHalfDistance)
+                .setMin(ParryConfig.MACE_FALL_HALF_MIN).setMax(ParryConfig.MACE_FALL_HALF_MAX)
+                .setDefaultValue(5.0).setTooltip(tooltip("mace_shield_break_fall_half_distance"))
+                .setSaveConsumer(v -> working.maceShieldBreakFallHalfDistance = v).build());
+        melee.addEntry(eb.startDoubleField(label("mace_shield_break_durability_weight"), working.maceShieldBreakDurabilityWeight)
+                .setMin(ParryConfig.MACE_DURABILITY_WEIGHT_MIN).setMax(ParryConfig.MACE_DURABILITY_WEIGHT_MAX)
+                .setDefaultValue(0.3).setTooltip(tooltip("mace_shield_break_durability_weight"))
+                .setSaveConsumer(v -> working.maceShieldBreakDurabilityWeight = v).build());
 
         // ---------------- Shield spam penalty ----------------
         ConfigCategory spam = builder.getOrCreateCategory(Text.translatable("perfect_parry.config.category.shield_spam"));
@@ -139,6 +159,49 @@ public final class ConfigScreens {
                 .setMin(ParryConfig.PENALTY_MULTIPLIER_MIN).setMax(ParryConfig.PENALTY_MULTIPLIER_MAX)
                 .setDefaultValue(0.5).setTooltip(tooltip("shield_penalty_multiplier"))
                 .setSaveConsumer(v -> working.shieldPenaltyMultiplier = v).build());
+
+        // ---------------- Dummy AI ----------------
+        ConfigCategory dummy = builder.getOrCreateCategory(Text.translatable("perfect_parry.config.category.dummy"));
+        dummy.addEntry(eb.startBooleanToggle(label("dummy_ai_enabled"), working.dummyAiEnabled)
+                .setDefaultValue(true).setTooltip(tooltip("dummy_ai_enabled"))
+                .setSaveConsumer(v -> working.dummyAiEnabled = v).build());
+        dummy.addEntry(eb.startEnumSelector(label("dummy_default_mode"), DummyMode.class, working.dummyDefaultMode)
+                .setDefaultValue(DummyMode.BALANCED).setTooltip(tooltip("dummy_default_mode"))
+                .setSaveConsumer(v -> working.dummyDefaultMode = v).build());
+        dummy.addEntry(eb.startDoubleField(label("dummy_attack_damage"), working.dummyAttackDamage)
+                .setMin(ParryConfig.DUMMY_ATTACK_DAMAGE_MIN).setMax(ParryConfig.DUMMY_ATTACK_DAMAGE_MAX)
+                .setDefaultValue(4.0).setTooltip(tooltip("dummy_attack_damage"))
+                .setSaveConsumer(v -> working.dummyAttackDamage = v).build());
+        dummy.addEntry(eb.startIntSlider(label("dummy_attack_cooldown_ticks"), working.dummyAttackCooldownTicks,
+                        ParryConfig.DUMMY_ATTACK_COOLDOWN_MIN, ParryConfig.DUMMY_ATTACK_COOLDOWN_MAX)
+                .setDefaultValue(20).setTooltip(tooltip("dummy_attack_cooldown_ticks"))
+                .setSaveConsumer(v -> working.dummyAttackCooldownTicks = v).build());
+        dummy.addEntry(eb.startDoubleField(label("dummy_aggro_range"), working.dummyAggroRange)
+                .setMin(ParryConfig.DUMMY_AGGRO_RANGE_MIN).setMax(ParryConfig.DUMMY_AGGRO_RANGE_MAX)
+                .setDefaultValue(16.0).setTooltip(tooltip("dummy_aggro_range"))
+                .setSaveConsumer(v -> working.dummyAggroRange = v).build());
+
+        // ---------------- Combat sounds ----------------
+        ConfigCategory sounds = builder.getOrCreateCategory(Text.translatable("perfect_parry.config.category.sounds"));
+        sounds.addEntry(eb.startBooleanToggle(label("combat_sounds_enabled"), working.combatSoundsEnabled)
+                .setDefaultValue(true).setTooltip(tooltip("combat_sounds_enabled"))
+                .setSaveConsumer(v -> working.combatSoundsEnabled = v).build());
+        sounds.addEntry(eb.startDoubleField(label("sound_volume"), working.soundVolume)
+                .setMin(ParryConfig.SOUND_VOLUME_MIN).setMax(ParryConfig.SOUND_VOLUME_MAX)
+                .setDefaultValue(1.0).setTooltip(tooltip("sound_volume"))
+                .setSaveConsumer(v -> working.soundVolume = v).build());
+        sounds.addEntry(eb.startBooleanToggle(label("parry_sound_enabled"), working.parrySoundEnabled)
+                .setDefaultValue(true).setTooltip(tooltip("parry_sound_enabled"))
+                .setSaveConsumer(v -> working.parrySoundEnabled = v).build());
+        sounds.addEntry(eb.startBooleanToggle(label("stun_sound_enabled"), working.stunSoundEnabled)
+                .setDefaultValue(true).setTooltip(tooltip("stun_sound_enabled"))
+                .setSaveConsumer(v -> working.stunSoundEnabled = v).build());
+        sounds.addEntry(eb.startBooleanToggle(label("shield_spam_sound_enabled"), working.shieldSpamSoundEnabled)
+                .setDefaultValue(true).setTooltip(tooltip("shield_spam_sound_enabled"))
+                .setSaveConsumer(v -> working.shieldSpamSoundEnabled = v).build());
+        sounds.addEntry(eb.startBooleanToggle(label("mace_shield_break_sound_enabled"), working.maceShieldBreakSoundEnabled)
+                .setDefaultValue(true).setTooltip(tooltip("mace_shield_break_sound_enabled"))
+                .setSaveConsumer(v -> working.maceShieldBreakSoundEnabled = v).build());
 
         // ---------------- Local presentation (singleplayer only, never a gameplay setting) ----------------
         if (editable) {

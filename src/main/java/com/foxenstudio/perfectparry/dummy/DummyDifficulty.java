@@ -3,23 +3,28 @@ package com.foxenstudio.perfectparry.dummy;
 import com.google.gson.annotations.SerializedName;
 
 /**
- * Difficulty of the testing dummy. Difficulty only changes the dummy's parry timing window; it
- * never changes the server's gameplay configuration.
+ * Difficulty of the testing dummy. Difficulty changes the dummy's parry timing window, its
+ * equipment tier (leather to enchanted netherite) and its attack damage; it never changes the
+ * server's gameplay configuration.
  */
 public enum DummyDifficulty {
     @SerializedName("easy")
-    EASY("easy", 2.0),
+    EASY("easy", 2.0, 0.75),
     @SerializedName("normal")
-    NORMAL("normal", 1.0),
+    NORMAL("normal", 1.0, 1.0),
     @SerializedName("hard")
-    HARD("hard", 0.5);
+    HARD("hard", 0.5, 1.25),
+    @SerializedName("expert")
+    EXPERT("expert", 0.4, 1.5);
 
     private final String id;
     private final double windowMultiplier;
+    private final double damageMultiplier;
 
-    DummyDifficulty(String id, double windowMultiplier) {
+    DummyDifficulty(String id, double windowMultiplier, double damageMultiplier) {
         this.id = id;
         this.windowMultiplier = windowMultiplier;
+        this.damageMultiplier = damageMultiplier;
     }
 
     public String getId() {
@@ -28,6 +33,11 @@ public enum DummyDifficulty {
 
     public double getWindowMultiplier() {
         return this.windowMultiplier;
+    }
+
+    /** Multiplier applied to the configured dummy attack damage. */
+    public double getDamageMultiplier() {
+        return this.damageMultiplier;
     }
 
     /**

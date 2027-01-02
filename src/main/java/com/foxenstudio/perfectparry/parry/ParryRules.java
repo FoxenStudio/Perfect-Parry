@@ -62,6 +62,63 @@ public final class ParryRules {
         return stunTicks(incomingDamage, multiplier, minTicks, maxTicks);
     }
 
+    /**
+     * Mace shield-break duration in ticks, computed from the attacker's fall distance and the
+     * defender's remaining shield durability.
+     *
+     * <p><b>Model.</b> Two normalized factors in [0, 1] are combined:</p>
+     * <ul>
+     *     <li><i>Fall factor</i> {@code F = min(1, d / (2h))}: a linear ramp with saturation, where
+     *     {@code h} is the half-distance (config {@code maceShieldBreakFallHalfDistance}, default
+     *     5 blocks). It is 0 with no fall, 0.5 after falling {@code h} blocks, and reaches its
+     *     maximum 1 at {@code 2h} (10 blocks by default), so very high falls cannot produce
+     *     unbounded durations. The saturation point is tied to {@code h} (no extra constant): the
+     *     full fall influence is reached at twice the half-distance, a fall that already causes
+     *     serious fall damage.</li>
+     *     <li><i>Durability factor</i> {@code D = 1 - remaining / max}: a fully repaired shield gives 0,
+     *     a nearly broken shield gives close to 1. A weaker shield is disabled longer.</li>
+     * </ul>
+     * <p>The weighted sum {@code E = (1 - w) * F + w * D}, where {@code w} is the configured
+     * durability weight (default 0.3), is mapped linearly onto the duration range:
+     * {@code ticks = round(min + (max - min) * E)} and clamped to {@code [min, max]}.
+     * With the defaults (min 40 = 2 s, max 160 = 8 s, h = 5, w = 0.3) a fall of 0 on a fresh shield
+     * gives exactly 2 s, a 10-block fall on a fresh shield gives 6.2 s (124 ticks), the same fall on
+     * a half-durability shield gives 7.1 s (142 ticks), and a saturated fall on a broken shield
+     * reaches exactly 8 s (160 ticks).</p>
+     *
+     * @param fallDistance     attacker fall distance in blocks (negative/non-finite = 0)
+     * @param remainingDurability remaining shield durability (clamped to [0, maxDurability])
+     * @param maxDurability    shield maximum durability (non-positive = unknown, durability factor 0)
+     * @param minTicks         minimum duration in ticks (config default 40 = 2 s)
+     * @param maxTicks         maximum duration in ticks (config default 160 = 8 s)
+     * @param fallHalfDistance fall distance at which the fall factor reaches 0.5
+     * @param durabilityWeight weight of the durability factor in [0, 1] (default 0.3)
+     */
+    public static int maceShieldBreakTicks(float fallDistance, float remainingDurability, float maxDurability,
+                                           int minTicks, int maxTicks, double fallHalfDistance,
+                                           double durabilityWeight) {
+        int min = Math.max(0, minTicks);
+        int max = Math.max(min, maxTicks);
+        if (max == min) {
+            return min;
+        }
+
+        double fall = (Float.isFinite(fallDistance) && fallDistance > 0.0F) ? fallDistance : 0.0;
+        double half = (Double.isFinite(fallHalfDistance) && fallHalfDistance > 0.0) ? fallHalfDistance : 5.0;
+        double fallFactor = clamp(fall / (2.0 * half), 0.0, 1.0);
+
+        double durabilityFactor = 0.0;
+        if (Float.isFinite(remainingDurability) && Float.isFinite(maxDurability) && maxDurability > 0.0F) {
+            double remaining = clamp(remainingDurability, 0.0, maxDurability);
+            durabilityFactor = 1.0 - remaining / maxDurability;
+        }
+
+        double weight = Double.isFinite(durabilityWeight) ? clamp(durabilityWeight, 0.0, 1.0) : 0.3;
+        double combined = clamp((1.0 - weight) * fallFactor + weight * durabilityFactor, 0.0, 1.0);
+        long ticks = Math.round(min + (double) (max - min) * combined);
+        return (int) clamp(ticks, min, max);
+    }
+
     /** Shield penalty duration in ticks: vanilla axe disable duration times the configured multiplier. */
     public static int shieldPenaltyTicks(double penaltyMultiplier) {
         if (penaltyMultiplier <= 0.0 || !Double.isFinite(penaltyMultiplier)) {

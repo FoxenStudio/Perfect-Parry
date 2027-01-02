@@ -1,13 +1,15 @@
 package com.foxenstudio.perfectparry.command;
 
+import com.foxenstudio.perfectparry.config.ParryConfig;
 import com.foxenstudio.perfectparry.config.ParryConfigManager;
 import com.foxenstudio.perfectparry.dummy.DummyDifficulty;
+import com.foxenstudio.perfectparry.dummy.DummyMode;
 import com.foxenstudio.perfectparry.dummy.ModEntities;
 import com.foxenstudio.perfectparry.dummy.ParryDummyEntity;
 import com.foxenstudio.perfectparry.effect.ModStatusEffects;
+import com.mojang.brigadier.arguments.FloatArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
-import com.mojang.brigadier.arguments.FloatArgumentType;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.command.argument.EntityArgumentType;
@@ -25,13 +27,17 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Testing dummy commands:
+ * Perfect Parry commands.
+ *
  * <pre>
- * /pp dummy summon
- * /pp dummy remove
- * /pp dummy difficulty easy|normal|hard
- * /pp effect give <targets> [seconds]
- * /pp effect clear <targets>
+ * /pp dummy …            (dummy controls under /pp)
+ * /dummy …               (same dummy controls, short form)
+ *   summon | remove | heal | reset | info
+ *   difficulty easy|normal|hard|expert
+ *   mode defensive|aggressive|balanced|passive|training [aggressive|defensive]
+ *   target clear | target &lt;player&gt;
+ * /pp effect give &lt;targets&gt; [seconds]
+ * /pp effect clear &lt;targets&gt;
  * /pp config reload
  * </pre>
  * All commands require permission level 2 (game master / operator).
@@ -44,25 +50,17 @@ public final class PerfectParryCommands {
     }
 
     public static void register() {
-        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
-                dispatcher.register(buildRoot()));
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
+            dispatcher.register(buildRoot());
+            dispatcher.register(withDummyCommands(
+                    CommandManager.literal("dummy").requires(source -> source.hasPermissionLevel(REQUIRED_PERMISSION_LEVEL))));
+        });
     }
 
     private static LiteralArgumentBuilder<ServerCommandSource> buildRoot() {
         return CommandManager.literal("pp")
                 .requires(source -> source.hasPermissionLevel(REQUIRED_PERMISSION_LEVEL))
-                .then(CommandManager.literal("dummy")
-                        .then(CommandManager.literal("summon")
-                                .executes(PerfectParryCommands::summonDummy))
-                        .then(CommandManager.literal("remove")
-                                .executes(PerfectParryCommands::removeDummy))
-                        .then(CommandManager.literal("difficulty")
-                                .then(CommandManager.literal("easy")
-                                        .executes(context -> setDifficulty(context.getSource(), DummyDifficulty.EASY)))
-                                .then(CommandManager.literal("normal")
-                                        .executes(context -> setDifficulty(context.getSource(), DummyDifficulty.NORMAL)))
-                                .then(CommandManager.literal("hard")
-                                        .executes(context -> setDifficulty(context.getSource(), DummyDifficulty.HARD)))))
+                .then(withDummyCommands(CommandManager.literal("dummy")))
                 .then(CommandManager.literal("effect")
                         .then(CommandManager.literal("give")
                                 .then(CommandManager.argument("targets", EntityArgumentType.players())
@@ -78,7 +76,51 @@ public final class PerfectParryCommands {
                                 .executes(PerfectParryCommands::reloadConfig)));
     }
 
-    private static int summonDummy(com.mojang.brigadier.context.CommandContext<ServerCommandSource> context) {
+    private static LiteralArgumentBuilder<ServerCommandSource> withDummyCommands(
+            LiteralArgumentBuilder<ServerCommandSource> node) {
+        return node
+                .then(CommandManager.literal("summon")
+                        .executes(PerfectParryCommands::summonDummy))
+                .then(CommandManager.literal("remove")
+                        .executes(PerfectParryCommands::removeDummy))
+                .then(CommandManager.literal("heal")
+                        .executes(PerfectParryCommands::healDummy))
+                .then(CommandManager.literal("reset")
+                        .executes(PerfectParryCommands::resetDummy))
+                .then(CommandManager.literal("info")
+                        .executes(PerfectParryCommands::dummyInfo))
+                .then(CommandManager.literal("difficulty")
+                        .then(CommandManager.literal("easy")
+                                .executes(context -> setDifficulty(context.getSource(), DummyDifficulty.EASY)))
+                        .then(CommandManager.literal("normal")
+                                .executes(context -> setDifficulty(context.getSource(), DummyDifficulty.NORMAL)))
+                        .then(CommandManager.literal("hard")
+                                .executes(context -> setDifficulty(context.getSource(), DummyDifficulty.HARD)))
+                        .then(CommandManager.literal("expert")
+                                .executes(context -> setDifficulty(context.getSource(), DummyDifficulty.EXPERT))))
+                .then(CommandManager.literal("mode")
+                        .then(CommandManager.literal("defensive")
+                                .executes(context -> setMode(context.getSource(), DummyMode.DEFENSIVE)))
+                        .then(CommandManager.literal("aggressive")
+                                .executes(context -> setMode(context.getSource(), DummyMode.AGGRESSIVE)))
+                        .then(CommandManager.literal("balanced")
+                                .executes(context -> setMode(context.getSource(), DummyMode.BALANCED)))
+                        .then(CommandManager.literal("passive")
+                                .executes(context -> setMode(context.getSource(), DummyMode.PASSIVE)))
+                        .then(CommandManager.literal("training")
+                                .executes(context -> setTrainingMode(context.getSource(), true))
+                                .then(CommandManager.literal("aggressive")
+                                        .executes(context -> setTrainingMode(context.getSource(), true)))
+                                .then(CommandManager.literal("defensive")
+                                        .executes(context -> setTrainingMode(context.getSource(), false)))))
+                .then(CommandManager.literal("target")
+                        .then(CommandManager.literal("clear")
+                                .executes(PerfectParryCommands::clearTarget))
+                        .then(CommandManager.argument("player", EntityArgumentType.player())
+                                .executes(PerfectParryCommands::setTarget)));
+    }
+
+    private static int summonDummy(CommandContext<ServerCommandSource> context) {
         ServerCommandSource source = context.getSource();
         ServerPlayerEntity player = source.getPlayer();
         if (player == null) {
@@ -115,7 +157,10 @@ public final class PerfectParryCommands {
         dummy.setYaw(yaw);
         dummy.setHeadYaw(yaw);
         dummy.setBodyYaw(yaw);
-        dummy.setDifficulty(ParryConfigManager.get().dummyDefaultDifficulty);
+
+        ParryConfig config = ParryConfigManager.get();
+        dummy.setDifficulty(config.dummyDefaultDifficulty);
+        dummy.setMode(config.dummyDefaultMode);
 
         if (!world.spawnEntity(dummy)) {
             source.sendError(Text.literal("Could not summon the Perfect Parry dummy here."));
@@ -123,11 +168,11 @@ public final class PerfectParryCommands {
         }
 
         source.sendFeedback(() -> Text.literal("Summoned Perfect Parry dummy (difficulty: "
-                + dummy.getDifficulty().getId() + ")."), true);
+                + dummy.getDifficulty().getId() + ", mode: " + dummy.getModeDisplayId().replace('_', ' ') + ")."), true);
         return 1;
     }
 
-    private static int removeDummy(com.mojang.brigadier.context.CommandContext<ServerCommandSource> context) {
+    private static int removeDummy(CommandContext<ServerCommandSource> context) {
         ServerCommandSource source = context.getSource();
         ServerWorld world = source.getWorld();
 
@@ -159,15 +204,105 @@ public final class PerfectParryCommands {
         return removed;
     }
 
+    private static int healDummy(CommandContext<ServerCommandSource> context) {
+        ServerCommandSource source = context.getSource();
+        ParryDummyEntity dummy = findNearestDummy(source, source.getWorld());
+        if (dummy == null) {
+            return noDummy(source);
+        }
+        dummy.healToFull();
+        source.sendFeedback(() -> Text.literal("Healed the Perfect Parry dummy."), true);
+        return 1;
+    }
+
+    private static int resetDummy(CommandContext<ServerCommandSource> context) {
+        ServerCommandSource source = context.getSource();
+        ParryDummyEntity dummy = findNearestDummy(source, source.getWorld());
+        if (dummy == null) {
+            return noDummy(source);
+        }
+        dummy.resetDummy(ParryConfigManager.get());
+        source.sendFeedback(() -> Text.literal("Reset the Perfect Parry dummy (health, shield, target, mode and difficulty)."), true);
+        return 1;
+    }
+
+    private static int dummyInfo(CommandContext<ServerCommandSource> context) {
+        ServerCommandSource source = context.getSource();
+        ParryDummyEntity dummy = findNearestDummy(source, source.getWorld());
+        if (dummy == null) {
+            return noDummy(source);
+        }
+        String targetName = dummy.getPreferredTarget() == null ? "nearest player" : dummy.getPreferredTarget().toString();
+        source.sendFeedback(() -> Text.literal("Dummy: difficulty=" + dummy.getDifficulty().getId()
+                + ", mode=" + dummy.getModeDisplayId().replace('_', ' ')
+                + ", health=" + String.format(java.util.Locale.ROOT, "%.1f", dummy.getHealth())
+                + "/" + String.format(java.util.Locale.ROOT, "%.1f", dummy.getMaxHealth())
+                + ", target=" + targetName), false);
+        return 1;
+    }
+
     private static int setDifficulty(ServerCommandSource source, DummyDifficulty difficulty) {
         ParryDummyEntity dummy = findNearestDummy(source, source.getWorld());
         if (dummy == null) {
-            source.sendError(Text.literal("No Perfect Parry dummy found within " + (int) DUMMY_SEARCH_RADIUS + " blocks."));
-            return 0;
+            return noDummy(source);
         }
         dummy.setDifficulty(difficulty);
-        source.sendFeedback(() -> Text.literal("Perfect Parry dummy difficulty set to " + difficulty.getId() + "."), true);
+        source.sendFeedback(() -> Text.literal("Perfect Parry dummy difficulty set to " + difficulty.getId()
+                + " (equipment and enchantments updated)."), true);
         return 1;
+    }
+
+    private static int setMode(ServerCommandSource source, DummyMode mode) {
+        ParryDummyEntity dummy = findNearestDummy(source, source.getWorld());
+        if (dummy == null) {
+            return noDummy(source);
+        }
+        dummy.setMode(mode);
+        if (mode != DummyMode.TRAINING) {
+            dummy.stopShieldGuard();
+        }
+        source.sendFeedback(() -> Text.literal("Perfect Parry dummy mode set to " + mode.getId() + "."), true);
+        return 1;
+    }
+
+    private static int setTrainingMode(ServerCommandSource source, boolean aggressive) {
+        ParryDummyEntity dummy = findNearestDummy(source, source.getWorld());
+        if (dummy == null) {
+            return noDummy(source);
+        }
+        dummy.setMode(DummyMode.TRAINING);
+        dummy.setTrainingAggressive(aggressive);
+        source.sendFeedback(() -> Text.literal("Perfect Parry dummy mode set to training ("
+                + (aggressive ? "aggressive" : "defensive") + "). Attacks deal no damage."), true);
+        return 1;
+    }
+
+    private static int setTarget(CommandContext<ServerCommandSource> context) throws CommandSyntaxException {
+        ServerCommandSource source = context.getSource();
+        ParryDummyEntity dummy = findNearestDummy(source, source.getWorld());
+        if (dummy == null) {
+            return noDummy(source);
+        }
+        ServerPlayerEntity target = EntityArgumentType.getPlayer(context, "player");
+        dummy.setPreferredTarget(target.getUuid());
+        source.sendFeedback(() -> Text.literal("Perfect Parry dummy now targets " + target.getName().getString() + "."), true);
+        return 1;
+    }
+
+    private static int clearTarget(CommandContext<ServerCommandSource> context) {
+        ServerCommandSource source = context.getSource();
+        ParryDummyEntity dummy = findNearestDummy(source, source.getWorld());
+        if (dummy == null) {
+            return noDummy(source);
+        }
+        dummy.setPreferredTarget(null);
+        source.sendFeedback(() -> Text.literal("Perfect Parry dummy target cleared (nearest player)."), true);
+        return 1;
+    }
+
+    private static int noDummy(ServerCommandSource source) {
+        source.sendError(Text.literal("No Perfect Parry dummy found within " + (int) DUMMY_SEARCH_RADIUS + " blocks."));
+        return 0;
     }
 
     private static int giveEffect(CommandContext<ServerCommandSource> context, float seconds) throws CommandSyntaxException {
@@ -194,7 +329,7 @@ public final class PerfectParryCommands {
         return targets.size();
     }
 
-    private static int reloadConfig(com.mojang.brigadier.context.CommandContext<ServerCommandSource> context) {
+    private static int reloadConfig(CommandContext<ServerCommandSource> context) {
         ServerCommandSource source = context.getSource();
         ParryConfigManager.reload();
         source.sendFeedback(() -> Text.literal("Perfect Parry configuration reloaded and synchronized."), true);

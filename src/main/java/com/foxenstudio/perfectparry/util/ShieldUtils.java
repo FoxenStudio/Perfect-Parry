@@ -53,19 +53,37 @@ public final class ShieldUtils {
         return toSource.normalize().dotProduct(flatLook.normalize()) > 0.0;
     }
 
+    /** {@return the shield stack the entity is actively blocking with, or an empty stack} */
+    public static ItemStack getActiveShield(LivingEntity entity) {
+        if (!isUsingShield(entity)) {
+            return ItemStack.EMPTY;
+        }
+        return entity.getActiveItem();
+    }
+
     /**
      * Disables the shield of an entity for {@code ticks} as a Perfect Parry result. Players get the
      * same shield item cooldown vanilla uses for an axe disable, and the raised shield is lowered.
      */
     public static void disableShield(LivingEntity entity, int ticks) {
+        disableShield(entity, ticks, FeedbackKind.SHIELD_DISABLED);
+    }
+
+    /**
+     * Disables the shield of an entity for {@code ticks} and reports it with the given feedback kind.
+     */
+    public static void disableShield(LivingEntity entity, int ticks, FeedbackKind feedbackKind) {
         if (entity == null || ticks <= 0) {
             return;
         }
         if (entity instanceof ServerPlayerEntity player) {
             player.getItemCooldownManager().set(Items.SHIELD, ticks);
             player.clearActiveItem();
-            ModNetworking.sendFeedback(player, FeedbackKind.SHIELD_DISABLED, ticks);
+            if (feedbackKind != null) {
+                ModNetworking.sendFeedback(player, feedbackKind, ticks);
+            }
         } else if (entity instanceof ParryDummyEntity dummy) {
+            dummy.disableShield(ticks);
             dummy.clearActiveItem();
         }
     }

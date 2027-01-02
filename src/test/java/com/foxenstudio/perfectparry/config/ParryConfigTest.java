@@ -1,6 +1,7 @@
 package com.foxenstudio.perfectparry.config;
 
 import com.foxenstudio.perfectparry.dummy.DummyDifficulty;
+import com.foxenstudio.perfectparry.dummy.DummyMode;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -35,6 +36,22 @@ class ParryConfigTest {
         assertEquals(40, config.maceInterruptionTicks);
         assertEquals(DummyDifficulty.NORMAL, config.dummyDefaultDifficulty);
         assertTrue(config.stunEffectEnabled);
+        assertTrue(config.maceShieldBreakEnabled);
+        assertEquals(40, config.maceShieldBreakMinTicks);
+        assertEquals(160, config.maceShieldBreakMaxTicks);
+        assertEquals(5.0, config.maceShieldBreakFallHalfDistance);
+        assertEquals(0.3, config.maceShieldBreakDurabilityWeight);
+        assertTrue(config.dummyAiEnabled);
+        assertEquals(DummyMode.BALANCED, config.dummyDefaultMode);
+        assertEquals(4.0, config.dummyAttackDamage);
+        assertEquals(20, config.dummyAttackCooldownTicks);
+        assertEquals(16.0, config.dummyAggroRange);
+        assertTrue(config.combatSoundsEnabled);
+        assertEquals(1.0, config.soundVolume);
+        assertTrue(config.parrySoundEnabled);
+        assertTrue(config.stunSoundEnabled);
+        assertTrue(config.shieldSpamSoundEnabled);
+        assertTrue(config.maceShieldBreakSoundEnabled);
     }
 
     @Test
@@ -50,6 +67,9 @@ class ParryConfigTest {
         config.pingToleranceTicks = 500;
         config.shieldSpamWindowTicks = 1;
         config.shieldSpamMinHoldTicks = 999;
+        config.maceShieldBreakMinTicks = -10;
+        config.maceShieldBreakMaxTicks = 9999;
+        config.dummyAttackCooldownTicks = 1;
         assertTrue(config.validate());
 
         assertEquals(ParryConfig.PARRY_WINDOW_MIN, config.parryWindowTicks);
@@ -62,6 +82,9 @@ class ParryConfigTest {
         assertEquals(ParryConfig.PING_TOLERANCE_MAX, config.pingToleranceTicks);
         assertEquals(ParryConfig.SPAM_WINDOW_MIN, config.shieldSpamWindowTicks);
         assertEquals(ParryConfig.SPAM_MIN_HOLD_MAX, config.shieldSpamMinHoldTicks);
+        assertEquals(ParryConfig.MACE_SHIELD_BREAK_MIN_TICKS, config.maceShieldBreakMinTicks);
+        assertEquals(ParryConfig.MACE_SHIELD_BREAK_MAX_TICKS, config.maceShieldBreakMaxTicks);
+        assertEquals(ParryConfig.DUMMY_ATTACK_COOLDOWN_MIN, config.dummyAttackCooldownTicks);
 
         // Already valid after clamping.
         assertFalse(config.validate());
@@ -78,6 +101,11 @@ class ParryConfigTest {
         config.stunMultiplier = Double.NaN;
         config.shieldDisableMultiplier = Double.NaN;
         config.maceKnockbackStrength = Double.POSITIVE_INFINITY;
+        config.maceShieldBreakFallHalfDistance = 0.0;
+        config.maceShieldBreakDurabilityWeight = 5.0;
+        config.dummyAttackDamage = Double.NaN;
+        config.dummyAggroRange = 9999.0;
+        config.soundVolume = Double.NaN;
         assertTrue(config.validate());
 
         assertEquals(ParryConfig.PROJECTILE_SPEED_MAX, config.projectileSpeedMultiplier);
@@ -88,6 +116,29 @@ class ParryConfigTest {
         assertEquals(4.0, config.stunMultiplier); // NaN -> default
         assertEquals(8.0, config.shieldDisableMultiplier); // NaN -> default
         assertEquals(2.0, config.maceKnockbackStrength); // Infinity -> default
+        assertEquals(ParryConfig.MACE_FALL_HALF_MIN, config.maceShieldBreakFallHalfDistance);
+        assertEquals(ParryConfig.MACE_DURABILITY_WEIGHT_MAX, config.maceShieldBreakDurabilityWeight);
+        assertEquals(4.0, config.dummyAttackDamage); // NaN -> default
+        assertEquals(ParryConfig.DUMMY_AGGRO_RANGE_MAX, config.dummyAggroRange);
+        assertEquals(1.0, config.soundVolume); // NaN -> default
+    }
+
+    @Test
+    void maxMaceShieldBreakIsRaisedToMinimum() {
+        ParryConfig config = ParryConfig.defaults();
+        config.maceShieldBreakMinTicks = 120;
+        config.maceShieldBreakMaxTicks = 20;
+        assertTrue(config.validate());
+        assertEquals(120, config.maceShieldBreakMinTicks);
+        assertEquals(120, config.maceShieldBreakMaxTicks);
+    }
+
+    @Test
+    void nullModeFallsBackToBalanced() {
+        ParryConfig config = ParryConfig.defaults();
+        config.dummyDefaultMode = null;
+        assertTrue(config.validate());
+        assertEquals(DummyMode.BALANCED, config.dummyDefaultMode);
     }
 
     @Test
@@ -125,6 +176,9 @@ class ParryConfigTest {
         config.arrowDamageBonus = 3.5;
         config.maceInteractionEnabled = false;
         config.dummyDefaultDifficulty = DummyDifficulty.HARD;
+        config.dummyDefaultMode = DummyMode.TRAINING;
+        config.maceShieldBreakEnabled = false;
+        config.soundVolume = 0.5;
 
         String json = config.toJson();
         ParryConfig parsed = ParryConfig.fromJson(json);
@@ -133,6 +187,9 @@ class ParryConfigTest {
         assertEquals(3.5, parsed.arrowDamageBonus);
         assertFalse(parsed.maceInteractionEnabled);
         assertEquals(DummyDifficulty.HARD, parsed.dummyDefaultDifficulty);
+        assertEquals(DummyMode.TRAINING, parsed.dummyDefaultMode);
+        assertFalse(parsed.maceShieldBreakEnabled);
+        assertEquals(0.5, parsed.soundVolume);
         assertEquals(5, parsed.shieldSpamThreshold);
         assertEquals(1.0, parsed.projectileSpeedMultiplier);
     }
@@ -163,8 +220,12 @@ class ParryConfigTest {
         copy.parryWindowTicks = 30;
         copy.parryEnabled = false;
         copy.dummyDefaultDifficulty = DummyDifficulty.EASY;
+        copy.dummyDefaultMode = DummyMode.PASSIVE;
+        copy.soundVolume = 0.0;
         assertEquals(8, original.parryWindowTicks);
         assertTrue(original.parryEnabled);
         assertEquals(DummyDifficulty.NORMAL, original.dummyDefaultDifficulty);
+        assertEquals(DummyMode.BALANCED, original.dummyDefaultMode);
+        assertEquals(1.0, original.soundVolume);
     }
 }

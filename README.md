@@ -14,7 +14,7 @@
 | **Mod ID** | `perfect_parry` |
 | **Minecraft** | Java Edition 1.21.1 |
 | **Mod loader** | Fabric Loader 0.16.x |
-| **Version** | 0.1.2 |
+| **Version** | 0.2.0 |
 | **Status** | First release. Playable prototype; real multiplayer is not yet verified (see [Known limitations](#compatibility-and-known-issues)). |
 | **License** | Code: **GPL-3.0-only**. Cover artwork: separately copyrighted, not GPL (see [Credits and License](#credits-and-license)). |
 
@@ -31,8 +31,11 @@
   - [Shield spam penalty](#shield-spam-penalty)
   - [Melee parry and stun](#melee-parry-and-stun)
   - [Mace interaction](#mace-interaction)
-  - [Testing dummy](#testing-dummy)
-- [Not Implemented in 0.1.0](#not-implemented-in-010)
+  - [Mace shield break](#mace-shield-break)
+  - [Testing dummy and dummy AI](#testing-dummy-and-dummy-ai)
+  - [Combat sounds](#combat-sounds)
+- [Not Implemented](#not-implemented)
+- [Changelog](#changelog)
 - [Configuration](#configuration)
   - [Settings reference](#settings-reference)
   - [Configuration authority and synchronization](#configuration-authority-and-synchronization)
@@ -59,25 +62,24 @@
 
 Every numbers-driven part of the mechanic (timing window, reflection speed, bonuses, reduction, stun, penalty, knockback, interruption) is controlled by server-owned configuration, so a pack or server admin can tune the mod from subtle to dramatic without touching code. All results are calculated on the server; clients only receive the synced configuration and feedback messages.
 
-The project's focus is a stable, configurable, server-authoritative prototype. It deliberately does not add new weapons, blocks, sounds or particles; its only client-side presentation is the custom **Stunned** status effect, which shakes the first-person camera and has a placeholder icon.
+The project's focus is a stable, configurable, server-authoritative prototype. Version 0.2.0 adds a combat sound system, a combat-capable testing dummy, the mace shield-break mechanic and a new Stunned icon based on the supplied swirl-and-stars artwork. The client presentation is the custom **Stunned** status effect, which shakes the first-person camera, shows the custom icon and plays a sound when it is applied.
 
 ---
 
 ## Download
 
-**Latest release: [Perfect Parry 0.1.2](https://github.com/FoxenStudio/Perfect-Parry/releases/tag/v0.1.2)** (tag `v0.1.2`)
+**Current source version: Perfect Parry 0.2.0** (`main` branch, `gradle.properties` `mod_version=0.2.0`)
 
-- **Direct JAR download:** [`perfect-parry-0.1.2.jar`](https://github.com/FoxenStudio/Perfect-Parry/releases/download/v0.1.2/perfect-parry-0.1.2.jar)
-- **Release page and notes:** <https://github.com/FoxenStudio/Perfect-Parry/releases/tag/v0.1.2>
-- **SHA-256:** `0a1a10309c7e42d59dcf40bd8689ed450c9babf2d8cb8431c56375d35e817f89`
+- **Build output:** `./gradlew build` produces `build/libs/perfect-parry-0.2.0.jar` (and a `-sources.jar`).
+- **Published releases:** <https://github.com/FoxenStudio/Perfect-Parry/releases>. The latest published release is 0.1.2; 0.2.0 is in the source tree and is built with the command above.
 - **Requirements:** Minecraft Java Edition 1.21.1, Fabric Loader 0.16.0 or newer, Fabric API for 1.21.1 and Java 21. Cloth Config and Mod Menu are optional client-side extras for the configuration screen. See [Installation](#installation).
-- The release asset is only the compiled mod JAR. The source code is in this repository (`main` branch); no sources JAR or development files are attached to the release.
+- Release assets are only the compiled mod JAR. The source code is in this repository (`main` branch); no sources JAR or development files are attached to releases.
 
 ---
 
 ## Features
 
-All features below are implemented in 0.1.2 and present in the source and the built JAR. What could and could not be verified at runtime is listed in [Testing Performed](#testing-performed).
+All features below are implemented in 0.2.0 and present in the source and the built JAR. What could and could not be verified at runtime is listed in [Testing Performed](#testing-performed).
 
 ### Perfect Parry timing
 
@@ -121,8 +123,10 @@ All features below are implemented in 0.1.2 and present in the source and the bu
 - When a defender with an active parry window is hit by a direct melee attack (an attack whose damage source is the attacking entity), the hit is cancelled before any damage is applied, and the attacker is stunned.
 - Stun duration formula: `clamp(round(incoming damage × stunMultiplier), minStunTicks, maxStunTicks)`.
   Defaults: `stunMultiplier = 4`, `minStunTicks = 24`, `maxStunTicks = 24` (a fixed 1.2 s for now). `stunMultiplier = 0` disables the stun; `stunEffectEnabled = false` also turns the parry stun off.
-- The stun is applied as the custom **Stunned** status effect (`perfect_parry:stunned`, placeholder icon). While the effect is active the player cannot do anything: attacks are rejected, right-click use of items, blocks and entities is rejected, shield raising/item use is stopped every tick, block breaking is cancelled, and horizontal movement and jumping are stopped. Gravity still applies.
+- The stun is applied as the custom **Stunned** status effect (`perfect_parry:stunned`). Its icon is the supplied swirl-and-stars artwork, recreated as a 32×32 RGBA status effect texture at `assets/perfect_parry/textures/mob_effect/stunned.png` and rendered in the status effect HUD like any vanilla effect.
+- While the effect is active the player cannot do anything: attacks are rejected, right-click use of items, blocks and entities is rejected, shield raising/item use is stopped every tick, block breaking is cancelled, and horizontal movement and jumping are stopped. Gravity still applies.
 - The first-person camera shakes while the effect is active. The shake offset is added per frame and never stored, so the view returns to normal by itself when the effect ends.
+- Applying a stun plays the centralized stun activation sound (see [Combat sounds](#combat-sounds)).
 - Only player attackers get the Stunned effect. A parried mob's attack is still cancelled, but mobs are not stunned.
 - **Shield disable:** a parried melee hit also disables the defender's shield (the shield that performed the parry) for `clamp(round(incoming damage × shieldDisableMultiplier), minShieldDisableTicks, maxShieldDisableTicks)` ticks. Defaults: `shieldDisableMultiplier = 8`, `minShieldDisableTicks = 20`, `maxShieldDisableTicks = 160` (up to 8 s). A 6-damage hit disables the shield for 48 ticks (2.4 s); a 20-damage hit is capped at 160 ticks (8 s). The cooldown is the same shield item cooldown vanilla uses for an axe disable, and the raised shield is lowered immediately. Set `shieldDisableMultiplier = 0` to turn it off.
 - The Stunned effect is cleared when the attacker respawns or disconnects. Parry and spam state are reset on join, respawn, disconnect and server stop; a dummy resets its state when it is removed.
@@ -140,48 +144,182 @@ Handled separately from the general melee parry (own handler, `MaceParryHandler`
   - duplicate damage, knockback and attack events are prevented because the whole resolution happens once in the single damage interception point and the attack callback.
 - If `maceInteractionEnabled` is `false`, maces fall back to the general melee parry (stun instead of knockback).
 
-### Testing dummy
+### Mace shield break
 
-A dedicated NPC for testing the mod without a second player. It is a testing tool, not gameplay content.
+A mace that hits a raised shield without a Perfect Parry disables the shield, similar to an axe.
+The effect is governed by `maceShieldBreakEnabled` (default `true`). The duration depends on the
+attacker's fall distance and on the shield's remaining durability.
 
-- Carries a vanilla shield in its offhand, has no main-hand item, never attacks and does not damage players.
-- Cannot die: its health never drops below 1, its shield takes no durability damage and never drops. After 20 ticks without damage it returns to full health so the result of a test is easy to see.
-- Does not move and cannot be pushed.
-- **Uses the exact same parry implementation as players** (`ParryService`). There is no separate simulated parry system: the dummy only raises/lowers its shield with a small "brain" and then goes through the identical timing, reflection, stun, mace and penalty code path.
-- **How the dummy decides to raise its shield** (`DummyParryBrain`, evaluated every tick):
-  1. *Melee threat:* a player within 3.4 blocks is aiming at the dummy (look direction dot product ≥ 0.8 toward the dummy's center). The dummy raises its shield. It turns to face the nearest player within 16 blocks every tick.
-  2. *Ranged threat:* an arrow that does not belong to the dummy (within 16 blocks) is flying toward it (aim cosine ≥ 0.985) and will arrive within the dummy's parry window + 0.5 ticks.
-  3. Without a threat, the shield is lowered after 8 ticks.
-- **Difficulty** only affects the dummy's own parry window; it never changes the server configuration:
-  | Difficulty | Dummy window | Default window |
-  |---|---|---|
-  | Easy | `parryWindow × 2` | 16 ticks |
-  | Normal | `parryWindow × 1` | 8 ticks |
-  | Hard | `parryWindow × 0.5` (minimum 1) | 4 ticks |
-- A newly summoned dummy gets the `dummyDefaultDifficulty` config value; `/pp dummy difficulty …` changes the nearest dummy only (stored in its NBT).
-- The dummy does not adapt or learn; it simply applies its window.
-- **How to test by hand** (default Normal difficulty, window 8 ticks):
-  1. `/pp dummy summon` places the dummy 2 blocks in front of you, facing you.
-  2. Aim at it and walk to melee range. When you come within 3.4 blocks and look at it, its shield goes up.
-  3. Hit it within the window (0.4 s on Normal) → **Perfect Parry**: your hit is cancelled and you are stunned for `damage × 4` ticks (e.g. 24 ticks with an iron sword's 6 damage), with an action bar message.
-  4. Hit it again while its shield is still up, or after the window → ordinary block: shield stays up, no stun, no message.
-  5. Look away or step back for about half a second; the shield lowers. Aim again for a fresh window.
-  6. Try a mace: within the window the dummy bounces you back and interrupts you for 40 ticks ("Your mace was parried!").
-  7. Shoot it with a bow from several blocks away: the arrow is reflected to you and hits for its normal damage plus the accumulated bonus (+2 for the first parry, capped at +4).
-  8. Repeat after `/pp dummy difficulty easy` (more forgiving) and `/pp dummy difficulty hard` (tighter).
+**Mathematical model** (`ParryRules.maceShieldBreakTicks`):
+
+1. **Fall factor** `F = min(1, d / (2h))`, where `d` is the attacker's fall distance in blocks
+   and `h` is `maceShieldBreakFallHalfDistance` (default `5` blocks). `F` starts at `0` with no
+   fall, equals `0.5` after falling `h` blocks and saturates at `1` at `2h = 10` blocks. A linear
+   ramp with a saturation point was chosen because the first blocks of a fall add the largest
+   effect, and a fall from any height must not produce an unbounded disable. The saturation point
+   is derived from `h` itself, so no extra arbitrary constant is introduced.
+2. **Durability factor** `D = 1 - remaining / max`, clamped to `[0, 1]`. A fresh shield gives `0`;
+   a nearly broken shield gives close to `1`. A weaker shield is disabled longer. If the shield
+   has no durability information, `D = 0`.
+3. **Weighted effect** `E = clamp((1 - w) × F + w × D, 0, 1)`, where `w` is
+   `maceShieldBreakDurabilityWeight` (default `0.3`). Fall distance is the primary factor (70 %)
+   and durability is the secondary factor (30 %).
+4. **Duration** `ticks = clamp(round(min + (max - min) × E), min, max)`, where `min` is
+   `maceShieldBreakMinTicks` (default `40` = **2 s**) and `max` is `maceShieldBreakMaxTicks`
+   (default `160` = **8 s**).
+
+With the defaults:
+
+| Fall distance | Shield durability | `F` | `D` | Duration |
+|---|---|---|---|---|
+| 0 blocks | 100 % (336/336) | 0.000 | 0.0 | 40 ticks = 2.0 s |
+| 5 blocks | 100 % | 0.500 | 0.0 | 82 ticks = 4.1 s |
+| 10 blocks | 100 % | 1.000 | 0.0 | 124 ticks = 6.2 s |
+| 10 blocks | 50 % (168/336) | 1.000 | 0.5 | 142 ticks = 7.1 s |
+| ≥ 10 blocks | broken (0/336) | 1.000 | 1.0 | 160 ticks = 8.0 s |
+
+The formula is monotonic in both inputs and clamped to exactly `[min, max]`, so invalid inputs
+(negative or non-finite fall, missing durability, reversed bounds) cannot produce invalid values.
+The result is unit-tested in `ParryRulesTest`. The disable uses the same vanilla shield item
+cooldown as an axe disable and is applied after the blocked hit is processed, so the shield still
+blocks the triggering hit and then drops. The event plays a shield break sound and shows the
+message "Shield broken by mace (X s)". The config screen offers all four formula parameters.
+
+### Testing dummy and dummy AI
+
+A dedicated NPC for testing the mod and for live combat practice. It is a testing tool, not
+balanced gameplay content.
+
+**General behaviour**
+
+- Carries a vanilla shield in its offhand and a sword plus full armor in its main hand and armor
+  slots. It can move, chase, attack and parry like a combat mob.
+- Cannot die: its health never drops below 1, its shield takes no durability damage and never drops.
+  After 20 ticks without damage it returns to full health so the result of a test is easy to see.
+- Cannot be pushed or knocked back.
+- **Uses the exact same parry implementation as players** (`ParryService`). There is no separate
+  simulated parry system: the dummy decides when to raise its shield and swing, and every hit goes
+  through the identical timing, reflection, stun, mace and penalty code path.
+- The dummy does not learn; it applies its mode and difficulty rules directly.
+
+**Combat modes** (`/dummy mode …` or `/pp dummy mode …`)
+
+| Mode | Shield and parry | Movement | Attacks |
+|---|---|---|---|
+| `defensive` | Raises its shield against melee and arrow threats (same as before) | Approaches the target when farther than 4 blocks | Never starts an attack |
+| `aggressive` | Never raises its shield | Chases the target | Swings when in reach, on cooldown |
+| `balanced` (default) | Raises its shield against threats | Chases the target | Swings when in reach, on cooldown |
+| `passive` | Never raises its shield | Stands still | Never attacks |
+| `training` | Depends on the training sub-mode | Chases the target | Swings with full animation and sound, **deals no damage** |
+
+Training sub-modes: `/dummy mode training aggressive` (default, no shield — best for practicing
+Perfect Parry timing against a fake attacker) and `/dummy mode training defensive` (shield and
+parry behaviour plus harmless attacks).
+
+**Equipment scaling** (`DummyEquipment`, applied when the dummy is summoned or its difficulty changes)
+
+| Difficulty | Parry window | Attack damage | Armor | Sword | Enchantments |
+|---|---|---|---|---|---|
+| Easy | `parryWindow × 2` | `× 0.75` | Leather | Wooden | none |
+| Normal | `parryWindow × 1` | `× 1.0` | Iron | Iron | Protection I, Unbreaking I, Sharpness I |
+| Hard | `parryWindow × 0.5` | `× 1.25` | Diamond | Diamond | Protection II, Unbreaking II, Sharpness II, Fire Aspect I |
+| Expert | `parryWindow × 0.4` | `× 1.5` | Netherite | Netherite | Protection IV, Unbreaking III, Thorns II, Sharpness V, Fire Aspect II |
+
+Difficulty changes the dummy's parry window, equipment and attack damage only; it never changes the
+server configuration. Attack damage is `dummyAttackDamage` (default `4.0`) times the difficulty
+multiplier; the attack cooldown is `dummyAttackCooldownTicks` (default `20` ticks).
+
+**Targeting and AI switches**
+
+- Without an explicit target, the dummy fights the nearest alive, non-spectator, non-creative player
+  within `dummyAggroRange` (default `16` blocks).
+- `/dummy target <player>` fixes the target to one player (stored in NBT as a UUID);
+  `/dummy target clear` returns to nearest-player targeting.
+- Setting `dummyAiEnabled = false` stops all movement and attacks; the dummy then only parries.
+- A newly summoned dummy gets the `dummyDefaultDifficulty` (default Normal) and `dummyDefaultMode`
+  (default Balanced) config values. Mode, training sub-mode, difficulty and target are stored in
+  the dummy's NBT.
+
+**How the dummy raises its shield** (`DummyParryBrain`, evaluated every tick):
+
+1. *Melee threat:* a player within 3.4 blocks is aiming at the dummy (look direction dot product
+   ≥ 0.8 toward the dummy's center). The dummy raises its shield. It faces its target every tick.
+2. *Ranged threat:* an arrow that does not belong to the dummy (within 16 blocks) is flying toward
+   it (aim cosine ≥ 0.985) and will arrive within the dummy's parry window + 0.5 ticks.
+3. Without a threat, the shield is lowered after 8 ticks.
+
+**How to test by hand** (default Normal difficulty and Balanced mode, window 8 ticks):
+
+1. `/dummy summon` places the dummy 2 blocks in front of you, facing you.
+2. In Balanced or Defensive mode, aim at it and walk to melee range. When you come within 3.4
+   blocks and look at it, its shield goes up. Hit it within the window (0.4 s on Normal) →
+   **Perfect Parry**: your hit is cancelled and you are stunned for `damage × 4` ticks (24 ticks
+   with an iron sword's 6 damage). Hit it again while its shield is up, or after the window →
+   ordinary block. Look away or step back for about half a second to reset the window.
+3. In Aggressive or Balanced mode, stand within reach: the dummy chases and swings at you. Its
+   attacks can be parried by your shield.
+4. `/dummy mode training aggressive` makes the dummy attack you with full swing animations but no
+   damage — practice Perfect Parry timing safely. `/dummy mode training defensive` adds its shield.
+5. `/dummy difficulty easy|normal|hard|expert` changes its parry window, armor and sword.
+6. `/dummy target <player>`, `/dummy target clear`, `/dummy heal`, `/dummy reset` and `/dummy info`
+   control targeting, health and state.
+7. Try a mace on its raised shield without a Perfect Parry: the shield is disabled for 2–8 s
+   depending on your fall distance and the shield durability (see [Mace shield break](#mace-shield-break)).
+8. Shoot it with a bow: the arrow is reflected to you with the accumulated damage bonus.
+
+### Combat sounds
+
+All combat sounds are played through one class, `CombatSounds`. Each sound uses the vanilla
+`PLAYERS` sound category, so the client's sound sliders and volume settings are respected. A sound
+is played once per resolved event from the server, never per tick or per packet.
+
+| Event | Sound event | Notes |
+|---|---|---|
+| Shield spam penalty | `entity.player.breath` (`ENTITY_PLAYER_BREATH`, the vanilla "player_breathe" sound) | Played once when the penalty triggers |
+| Stun activation | `entity.player.hurt_drown` | Played once when the Stunned effect is applied |
+| Successful Perfect Parry | `block.note_block.bell` | Played once for projectile, melee or mace parries |
+| Mace shield break | `item.shield.break` | Played once when a mace breaks a shield |
+
+Sound switches: `combatSoundsEnabled` (master), `soundVolume` (0.0–2.0, default 1.0) and one
+toggle per event (`parrySoundEnabled`, `stunSoundEnabled`, `shieldSpamSoundEnabled`,
+`maceShieldBreakSoundEnabled`).
 
 ---
 
-## Not Implemented in 0.1.0
+## Not Implemented
 
-The following were explicitly out of scope for the first prototype and are **not** implemented:
+The following are **not** implemented:
 
 - Spears and any spear mechanics.
-- New weapons, items, blocks or combat systems unrelated to shield parrying.
-- Custom sounds, particles or animations (the mod uses only the vanilla action bar text for feedback).
-- An elaborate configuration GUI. Only a simple Cloth Config screen is provided, and only when Cloth Config (and Mod Menu) are installed.
-- Mob attackers are not stunned or bounced by the melee/mace parry (their hit is cancelled; the stun/interruption applies to players only).
-- A `/pp config set` command. The JSON file (or the in-game screen in singleplayer) is the way to change gameplay settings.
+- New weapons, items or blocks unrelated to shield parrying.
+- Custom particles or custom sound files (sounds reuse vanilla sound events).
+- An elaborate configuration GUI. Only a simple Cloth Config screen is provided, and only when
+  Cloth Config (and Mod Menu) are installed.
+- Mob attackers are not stunned or bounced by the melee/mace parry (their hit is cancelled; the
+  stun/interruption applies to players only; the dummy also does not receive the Stunned effect).
+- A `/pp config set` command. The JSON file (or the in-game screen in singleplayer) is the way to
+  change gameplay settings.
+- Dummy pathfinding across complex obstacles, jumping, or using ranged weapons; the dummy walks
+  on the ground with vanilla mob navigation.
+
+## Changelog
+
+### 0.2.0
+
+- Replaced the Stunned icon with the supplied swirl-and-stars artwork (32×32 RGBA texture).
+- Added the mace shield-break mechanic with a documented, unit-tested formula based on fall
+  distance and shield durability (2–8 s).
+- Expanded the dummy into a combat NPC with equipment tiers (leather to enchanted netherite),
+  five combat modes, training sub-modes, targeting, healing, reset and difficulty commands.
+- Added a centralized combat sound system with configurable volume and per-event switches.
+- Added configuration options for mace shield breaking, dummy AI and combat sounds, with validation
+  and Cloth Config entries.
+- Added the `/dummy` command root (the existing `/pp dummy` commands remain available).
+
+### 0.1.2
+
+- Custom Stunned status effect, camera shake fix, full action lock, shield disable based on damage,
+  Mace buff and configuration for the stun effect.
 
 ---
 
@@ -213,6 +351,11 @@ Gameplay configuration lives in `config/perfect_parry.json` on the server (or in
 | Mace interaction (`maceInteractionEnabled`) | `true` | boolean | Special mace parry (knockback + interruption). When off, maces use the general melee parry. |
 | Mace knockback strength (`maceKnockbackStrength`) | `2.0` | 0.0–5.0 | Knockback applied to an attacker whose mace attack was parried (`0` = no knockback). |
 | Mace interruption duration (`maceInterruptionTicks`) | `40` | 0–400 ticks | How long the mace attacker gets the Stunned effect. |
+| Mace shield break enabled (`maceShieldBreakEnabled`) | `true` | boolean | When a mace hits a raised shield without a Perfect Parry, disable the shield like an axe. |
+| Mace shield break minimum (`maceShieldBreakMinTicks`) | `40` | 0–400 ticks | Minimum shield disable after a mace shield break (40 ticks = 2 s). |
+| Mace shield break maximum (`maceShieldBreakMaxTicks`) | `160` | 0–400 ticks | Maximum shield disable after a mace shield break (160 ticks = 8 s). |
+| Mace shield break fall half-distance (`maceShieldBreakFallHalfDistance`) | `5.0` | 0.5–100 blocks | Fall distance `h` where the fall factor reaches 0.5; the factor saturates at `2h`. |
+| Mace shield break durability weight (`maceShieldBreakDurabilityWeight`) | `0.3` | 0.0–1.0 | Weight `w` of shield durability in the formula (the rest comes from fall distance). |
 
 **Additional gameplay settings**
 
@@ -224,6 +367,17 @@ Gameplay configuration lives in `config/perfect_parry.json` on the server (or in
 | Feedback messages (`feedbackMessagesEnabled`) | `true` | boolean | Send parry, stun and shield penalty results to the affected players (action bar). |
 | Default dummy difficulty (`dummyDefaultDifficulty`) | `"NORMAL"` | `EASY`, `NORMAL`, `HARD` | Difficulty given to newly summoned testing dummies. |
 | Stun effect enabled (`stunEffectEnabled`) | `true` | boolean | When `true`, parries apply the custom "Stunned" status effect and `/pp effect give` can give it. When `false`, parries do not stun and the command is rejected. While active, the effect blocks attacks, item/block/entity use, shield raising, block breaking, movement and jumping, and shakes the first-person camera. |
+| Dummy AI enabled (`dummyAiEnabled`) | `true` | boolean | When `true`, dummies use their combat modes (chase and attack). When `false`, they stand still and only parry. |
+| Default dummy mode (`dummyDefaultMode`) | `"BALANCED"` | `DEFENSIVE`, `AGGRESSIVE`, `BALANCED`, `PASSIVE`, `TRAINING` | Combat mode of newly summoned dummies. |
+| Dummy attack damage (`dummyAttackDamage`) | `4.0` | 0.0–100 | Base dummy attack damage, multiplied by the difficulty damage multiplier (0.75–1.5). Training mode never deals damage. |
+| Dummy attack cooldown (`dummyAttackCooldownTicks`) | `20` | 5–200 ticks | Delay between two dummy attacks (20 ticks = 1 s). |
+| Dummy aggro range (`dummyAggroRange`) | `16.0` | 3.0–64.0 blocks | Search radius for a target when no explicit target is set. |
+| Combat sounds enabled (`combatSoundsEnabled`) | `true` | boolean | Master switch for all combat sounds. |
+| Combat sound volume (`soundVolume`) | `1.0` | 0.0–2.0 | Volume multiplier applied to every combat sound (0.0 = silent). |
+| Perfect Parry sound (`parrySoundEnabled`) | `true` | boolean | Play a bell sound on a successful Perfect Parry. |
+| Stun sound (`stunSoundEnabled`) | `true` | boolean | Play a sound when the Stunned effect is applied. |
+| Shield spam sound (`shieldSpamSoundEnabled`) | `true` | boolean | Play the vanilla player breathe sound on the shield spam penalty. |
+| Mace shield break sound (`maceShieldBreakSoundEnabled`) | `true` | boolean | Play the vanilla shield break sound on a mace shield break. |
 
 **Client presentation preference** (separate file `config/perfect_parry-client.json`, never synced, no gameplay effect)
 
@@ -269,12 +423,28 @@ Example `config/perfect_parry.json`:
   "maceInteractionEnabled": true,
   "maceKnockbackStrength": 2.0,
   "maceInterruptionTicks": 40,
+  "maceShieldBreakEnabled": true,
+  "maceShieldBreakMinTicks": 40,
+  "maceShieldBreakMaxTicks": 160,
+  "maceShieldBreakFallHalfDistance": 5.0,
+  "maceShieldBreakDurabilityWeight": 0.3,
   "pingToleranceTicks": 4,
   "shieldSpamWindowTicks": 40,
   "shieldSpamMinHoldTicks": 8,
   "feedbackMessagesEnabled": true,
   "dummyDefaultDifficulty": "NORMAL",
-  "stunEffectEnabled": true
+  "stunEffectEnabled": true,
+  "dummyAiEnabled": true,
+  "dummyDefaultMode": "BALANCED",
+  "dummyAttackDamage": 4.0,
+  "dummyAttackCooldownTicks": 20,
+  "dummyAggroRange": 16.0,
+  "combatSoundsEnabled": true,
+  "soundVolume": 1.0,
+  "parrySoundEnabled": true,
+  "stunSoundEnabled": true,
+  "shieldSpamSoundEnabled": true,
+  "maceShieldBreakSoundEnabled": true
 }
 ```
 
@@ -284,13 +454,26 @@ Example `config/perfect_parry.json`:
 
 All commands require permission level 2 (game master / operator, i.e. `/op` on a server or cheats enabled in singleplayer). Commands that target "the nearest dummy" search within 64 blocks of the command source.
 
+Every dummy command is available both as `/dummy …` and as `/pp dummy …`; the two forms are identical.
+
 | Command | Description |
 |---|---|
-| `/pp dummy summon` | Summons a testing dummy 2 blocks in front of you, facing you, with the `dummyDefaultDifficulty`. Players only. |
-| `/pp dummy remove` | Removes the nearest dummy within 64 blocks. When run from the server console or a command block, removes every loaded dummy in that dimension. |
-| `/pp dummy difficulty easy` | Sets the nearest dummy to Easy (window × 2). |
-| `/pp dummy difficulty normal` | Sets the nearest dummy to Normal (window × 1). |
-| `/pp dummy difficulty hard` | Sets the nearest dummy to Hard (window × 0.5). |
+| `/dummy summon` | Summons a testing dummy 2 blocks in front of you, facing you, with `dummyDefaultDifficulty` and `dummyDefaultMode`. Players only. |
+| `/dummy remove` | Removes the nearest dummy within 64 blocks. When run from the server console or a command block, removes every loaded dummy in that dimension. |
+| `/dummy heal` | Restores the nearest dummy to full health and resets its shield/parry state. |
+| `/dummy reset` | Resets the nearest dummy: health, shield, target, combat mode and difficulty go back to the configured defaults. |
+| `/dummy info` | Shows the nearest dummy's difficulty, mode, health and target. |
+| `/dummy difficulty easy` | Sets the nearest dummy to Easy (window × 2, leather armor, wooden sword). |
+| `/dummy difficulty normal` | Sets the nearest dummy to Normal (window × 1, iron armor, iron sword). |
+| `/dummy difficulty hard` | Sets the nearest dummy to Hard (window × 0.5, diamond armor and sword). |
+| `/dummy difficulty expert` | Sets the nearest dummy to Expert (window × 0.4, enchanted netherite armor and sword). |
+| `/dummy mode defensive` | Defensive mode: raises its shield and parries, approaches the target, never starts an attack. |
+| `/dummy mode aggressive` | Aggressive mode: chases and attacks, never raises its shield. |
+| `/dummy mode balanced` | Balanced mode: shield and parry when threatened, chases and attacks otherwise (default). |
+| `/dummy mode passive` | Passive mode: stands still, no shield, no attacks. |
+| `/dummy mode training [aggressive\|defensive]` | Training mode: attacks with full animation but **no damage**. Default sub-mode is `aggressive` (no shield); `defensive` adds shield and parry behaviour. |
+| `/dummy target <player>` | Fixes the nearest dummy's target to one player (stored in NBT). |
+| `/dummy target clear` | Clears the fixed target; the dummy fights the nearest player within `dummyAggroRange`. |
 | `/pp effect give <targets> [seconds]` | Gives the Stunned effect to the target player(s) for the given time in seconds (default 5 s). Requires `stunEffectEnabled = true`. |
 | `/pp effect clear <targets>` | Removes the Stunned effect from the target player(s). |
 | `/pp config reload` | Reloads `config/perfect_parry.json` from disk, validates it, rewrites it normalized if needed, and syncs it to all players. |
@@ -298,11 +481,24 @@ All commands require permission level 2 (game master / operator, i.e. `/op` on a
 Examples:
 
 ```text
-/pp dummy summon
-/pp dummy difficulty easy
-/pp dummy difficulty hard
-/pp dummy difficulty normal
-/pp dummy remove
+/dummy summon
+/dummy mode defensive
+/dummy mode aggressive
+/dummy mode balanced
+/dummy mode passive
+/dummy mode training
+/dummy mode training aggressive
+/dummy mode training defensive
+/dummy difficulty easy
+/dummy difficulty normal
+/dummy difficulty hard
+/dummy difficulty expert
+/dummy target Steve
+/dummy target clear
+/dummy heal
+/dummy reset
+/dummy info
+/dummy remove
 /pp effect give @s 3
 /pp effect clear @s
 /pp config reload
@@ -331,8 +527,8 @@ The mod must be installed on the **server** (the gameplay logic is server-side).
 
 1. Install **Fabric Loader** for Minecraft 1.21.1 (the official Fabric installer).
 2. Download **Fabric API** for 1.21.1 and place it in your `mods` folder.
-3. Get the **Perfect Parry** JAR: download [`perfect-parry-0.1.0+1.21.1.jar`](https://github.com/FoxenStudio/Perfect-Parry/releases/download/v0.1.0/perfect-parry-0.1.0+1.21.1.jar) from the [v0.1.0 release](https://github.com/FoxenStudio/Perfect-Parry/releases/tag/v0.1.0). To build it yourself instead, see [Development](#development); the build produces `build/libs/perfect-parry-0.1.0.jar`.
-4. Place `perfect-parry-0.1.0+1.21.1.jar` in the `mods` folder:
+3. Get the **Perfect Parry** JAR: download the latest JAR from the [releases page](https://github.com/FoxenStudio/Perfect-Parry/releases) or build 0.2.0 yourself (see [Development](#development); the build produces `build/libs/perfect-parry-0.2.0.jar`).
+4. Place the mod JAR (e.g. `perfect-parry-0.2.0.jar`) in the `mods` folder:
    - client: `.minecraft/mods/` (or your launcher's profile folder `mods/`),
    - server: the server's `mods/` folder next to `fabric-server-launch.jar`.
 5. Optional, client only: add **Cloth Config** and **Mod Menu** for 1.21.1 to the `mods` folder to get the in-game configuration screen. Without them the mod works fully and is configured through `config/perfect_parry.json`.
@@ -360,7 +556,7 @@ gradlew.bat build
 ./gradlew build
 ```
 
-Result: `build/libs/perfect-parry-0.1.0.jar` (plus a `-sources.jar`). The GitHub release asset is the same mod JAR with the Minecraft version in its name: `perfect-parry-0.1.0+1.21.1.jar`.
+Result: `build/libs/perfect-parry-0.2.0.jar` (plus a `-sources.jar`).
 
 Other Gradle tasks:
 
@@ -400,6 +596,8 @@ perfect-parry/
 │   │   └── ProjectileReflection.java     Validation, speed handling, reflection execution
 │   ├── melee/MeleeParryHandler.java      Melee parry, stun + shield disable application
 │   ├── mace/MaceParryHandler.java        Separate mace parry: knockback + interruption + shield disable
+│   ├── mace/MaceShieldBreakHandler.java  Mace shield break from fall distance and shield durability
+│   ├── sound/CombatSounds.java           Centralized combat sound playback and volume scaling
 │   ├── effect/
 │   │   ├── StunnedEffect.java            Custom "Stunned" status effect
 │   │   └── ModStatusEffects.java         Status effect registration
@@ -413,11 +611,13 @@ perfect-parry/
 │   │   ├── ClientConfigCache.java        Client copy of the synced config
 │   │   └── ClientFeedbackHandler.java    Action bar presentation
 │   ├── dummy/
-│   │   ├── DummyDifficulty.java          EASY ×2 / NORMAL ×1 / HARD ×0.5
-│   │   ├── DummyParryBrain.java          When the dummy raises its shield (uses ParryService)
+│   │   ├── DummyDifficulty.java          EASY ×2 / NORMAL ×1 / HARD ×0.5 / EXPERT ×0.4
+│   │   ├── DummyMode.java                defensive / aggressive / balanced / passive / training
+│   │   ├── DummyEquipment.java           Difficulty-scaled armor, swords and enchantments
+│   │   ├── DummyParryBrain.java          Shield, movement and attack decisions
 │   │   ├── ModEntities.java              Dummy entity registration
-│   │   └── ParryDummyEntity.java         The testing dummy entity
-│   ├── command/PerfectParryCommands.java /pp dummy …, /pp config reload
+│   │   └── ParryDummyEntity.java         The combat-capable dummy entity
+│   ├── command/PerfectParryCommands.java /dummy …, /pp dummy …, /pp effect …, /pp config reload
 │   ├── integration/
 │   │   ├── ModMenuIntegration.java       Mod Menu entry point
 │   │   └── ConfigScreens.java            Simple Cloth Config screen (optional dependency)
@@ -432,7 +632,7 @@ perfect-parry/
 │   ├── fabric.mod.json                   Mod metadata
 │   ├── perfect_parry.mixins.json         Mixin configuration
 │   └── assets/perfect_parry/…            Icon and en_us language file
-└── src/test/java/com/foxenstudio/perfectparry/  Unit tests (33 tests)
+└── src/test/java/com/foxenstudio/perfectparry/  Unit tests (42 tests)
 ```
 
 ### Mixins
@@ -451,8 +651,8 @@ No mixin touches vanilla shield timing, blocking, disable or knockback rules.
 
 ### Testing
 
-- `./gradlew test` runs the unit tests (`ParryRulesTest`, `ShieldSpamTrackerTest`, `ParryStateTest`, `ParryConfigTest`, `DummyDifficultyTest`).
-- The gameplay paths were additionally verified at runtime on a real development dedicated server (`./gradlew runServer`) with an in-process test driver that attacked a spawned dummy with a fake player and a spawned arrow. That temporary driver was removed before release; its results are summarized in [Testing Performed](#testing-performed).
+- `./gradlew test` runs the unit tests (`ParryRulesTest`, `ShieldSpamTrackerTest`, `ParryStateTest`, `ParryConfigTest`, `DummyDifficultyTest`, `DummyModeTest`).
+- In 0.1.2 the parry gameplay paths were verified at runtime on a development dedicated server (`./gradlew runServer`) with a temporary in-process driver (removed before release). For 0.2.0 the full build and a server start were run; the new mace shield-break and dummy AI runtime paths were not driven in a live session (see [Testing Performed](#testing-performed)).
 
 ---
 
@@ -473,14 +673,15 @@ This section states exactly what was and was not verified.
 
 ### Automated checks (passed)
 
-1. **`./gradlew clean build`** — compiles, runs the unit tests and builds `build/libs/perfect-parry-0.1.2.jar` (about 196 KiB, with refmap). Result: **BUILD SUCCESSFUL**, 35 unit tests, 0 failures, 0 skipped.
-   - `ParryConfigTest` (9): defaults valid, JSON round trip, partial/invalid/null JSON handled, out-of-range integers clamped, out-of-range and NaN doubles clamped or reset to defaults, `maxStunTicks` raised to `minStunTicks`, `maxShieldDisableTicks` raised to `minShieldDisableTicks`, null difficulty falls back to Normal, `copy()` is independent.
-   - `ParryRulesTest` (10): parry window includes both boundaries, ping tolerance is bounded, stun scales with damage and is clamped, shield disable scales with damage and is clamped, penalty defaults to half the vanilla axe disable, arrow bonus accumulates +2 then +4 and never exceeds the maximum, arrow bonus edge cases, reflected arrow speed preserves the original speed by default, the arrow bonus is flat damage and never changes speed, and the bonus accumulates on damage while the speed stays at the original value.
+1. **`./gradlew clean build`** — compiles, runs the unit tests and builds `build/libs/perfect-parry-0.2.0.jar` (about 216 KiB, with refmap). Result: **BUILD SUCCESSFUL**, 42 unit tests, 0 failures, 0 skipped.
+   - `ParryConfigTest` (11): defaults valid (including the new mace shield break, dummy AI and sound settings), JSON round trip, partial/invalid/null JSON handled, out-of-range integers clamped, out-of-range and NaN doubles clamped or reset to defaults, `maxStunTicks` raised to `minStunTicks`, `maxShieldDisableTicks` raised to `minShieldDisableTicks`, `maxMaceShieldBreakTicks` raised to `minMaceShieldBreakTicks`, null difficulty falls back to Normal, null mode falls back to Balanced, `copy()` is independent.
+   - `ParryRulesTest` (12): parry window includes both boundaries, ping tolerance is bounded, stun scales with damage and is clamped, shield disable scales with damage and is clamped, mace shield break stays in 40–160 ticks, is monotonic in fall distance, accounts for durability and reaches the 8 s cap, mace shield break edge cases (negative/NaN/infinite fall, missing or out-of-range durability, invalid half-distance/weight, reversed bounds), penalty defaults to half the vanilla axe disable, arrow bonus accumulates +2 then +4 and never exceeds the maximum, arrow bonus edge cases, reflected arrow speed preserves the original speed by default, the arrow bonus is flat damage and never changes speed, and the bonus accumulates on damage while the speed stays at the original value.
    - `ParryStateTest` (6): parry only inside the window after a raise, one parry per raise (consumed parry blocks further parries until the shield is raised again), effective block and punishment reset behavior, reset clears everything.
    - `ShieldSpamTrackerTest` (7): five quick toggles trigger the penalty, holding longer than the minimum hold never counts, holding exactly the minimum hold counts as quick, lowering without a tracked raise is not counted, an effective block resets the streak, old toggles expire, a zero threshold disables the penalty; the penalty triggers only once and does not re-trigger while active.
-   - `DummyDifficultyTest` (3): Easy ×2, Normal ×1, Hard ×0.5, window is always at least 1 tick, difficulty ids parse leniently.
-2. **Development dedicated server start** (`./gradlew runServer`, Fabric Loader 0.16.14, 46 mods incl. Fabric API): mod loads, config file created, server reaches `Done`, no mixin or registry errors. The vanilla log line `No data fixer registered for perfect_parry:parry_dummy` is the normal harmless Fabric notice for a custom entity. The 0.1.2 build (custom Stunned effect registered) was started the same way and reached `Done` without errors. The two client-only mixins log a harmless "not found in environment SERVER" warning on a dedicated server; they are listed in `perfect_parry.client.mixins.json`.
-3. **In-process gameplay test on the dedicated server** (temporary driver, removed before commit; fake player + spawned arrow vs. the spawned dummy, real damage pipeline): **24 checks, 24 passed**:
+   - `DummyDifficultyTest` (4): Easy ×2, Normal ×1, Hard ×0.5, Expert ×0.4, window is always at least 1 tick, attack damage multipliers scale with difficulty, difficulty ids parse leniently.
+   - `DummyModeTest` (2): all five mode ids parse leniently and unknown ids fall back to Balanced, mode ids are lowercase.
+2. **Development dedicated server start** (`./gradlew runServer`, Fabric Loader 0.16.14, Fabric API): the 0.2.0 build loads, the config loads (existing files without the new keys receive the new defaults), all command trees register and the server reaches `Done (0.706s)!`, with no mixin or registry errors. The vanilla log line `No data fixer registered for perfect_parry:parry_dummy` is the normal harmless Fabric notice for a custom entity. The two client-only mixins log a harmless "not found in environment SERVER" warning on a dedicated server; they are listed in `perfect_parry.client.mixins.json`. The new icon is packaged at `assets/perfect_parry/textures/mob_effect/stunned.png` (32×32 RGBA).
+3. **In-process gameplay test on the dedicated server (0.1.2; temporary driver, removed before commit; fake player + spawned arrow vs. the spawned dummy, real damage pipeline): 24 checks, 24 passed**. This covers the carried-over parry, reflection, stun, mace parry, partial block and shield-spam logic, not the new 0.2.0 features:
    - dummy spawns with a vanilla shield in the offhand, full health, raises its guard when a player aims at it from melee range;
    - melee Perfect Parry cancels the hit, 6 damage → 24-tick stun on the attacker;
    - a second hit in the same shield raise is an ordinary block (no second parry, no stun);
@@ -494,14 +695,17 @@ This section states exactly what was and was not verified.
 ### Not verified at runtime (code exists and compiles, but was not exercised in a live client session)
 
 - **The game client**: no graphical client session was run. The Cloth Config / Mod Menu screen, the read-only multiplayer variant of the screen, the client entrypoint and the action bar message rendering were not visually tested.
-- **Stunned effect visuals and `/pp effect` command in a live client (0.1.2)**: the effect is registered, applied by parries, synced as a status effect, and the server accepts the `/pp effect give|clear` command tree, but the placeholder icon, the first-person camera shake and its return to normal were not viewed in a graphical client. The status effect texture is packaged at `assets/perfect_parry/textures/mob_effect/stunned.png`.
+- **Stunned effect visuals and `/pp effect` command in a live client**: the effect is registered, applied by parries, synced as a status effect, and the server accepts the `/pp effect give|clear` command tree, but the new swirl-and-stars icon, the first-person camera shake and its return to normal were not viewed in a graphical client. The status effect texture is packaged at `assets/perfect_parry/textures/mob_effect/stunned.png`.
+- **Mace shield break in live combat (0.2.0)**: the formula, clamping and edge cases are unit-tested and the server starts with the new config keys and event hook, but a mace hit on a real player's raised shield (and the deferred shield drop) was not exercised at runtime. Shield durability is taken from the active shield stack (`maxDamage - damage`).
+- **Dummy AI in live combat (0.2.0)**: the mode and difficulty parsing are unit-tested and the dummy entity loads on the server, but chasing, attacking, training-mode no-damage swings, equipment application and the new `/dummy` commands were not exercised with a real client in a live session.
+- **Combat sound playback (0.2.0)**: every trigger calls the centralized `CombatSounds` class once per resolved event, and the server starts with the sound config, but the sounds were not listened to in a live client session; volume scaling and the vanilla sound category are applied by construction.
 - **Real multiplayer with two or more human players**: server authority and payload registration are in place, but config sync (`ConfigSyncPayload`) and feedback (`ParryFeedbackPayload`) were not observed arriving on a real remote client, and no latency test was performed. The ping tolerance formula is unit-tested only.
 - **Player-side shield spam penalty in live combat**: the tracker logic is unit-tested including its thresholds and the "do not re-trigger while active" rule, and the player tick hook is wired, but the full path (spamming a shield as a real player, cooldown applied) was not run with a real player. On dummies the penalty is not triggered by the dummy's own guard (a dummy's guard is not spam-toggled), and it was not exercised in the driver.
 - **Attack blocking via `AttackEntityCallback` for a stunned player in real play**: the stun state and its duration were verified; an actual left-click attack by a stunned player was not performed by a human (the fake player does not click).
 - **Player death, respawn, disconnect and shield switching during a parry**: handled in code (state is reset on join, respawn, disconnect and server stop; stun entries expire and are pruned) but not individually exercised at runtime.
 - **Repeated reflection of the same arrow** (parry → reflect → parried again → cap at +4): the accumulation rule and the cap are unit-tested; on the server only a single reflection (one parry, +2) was run. A second reflection of the same arrow was not driven, and no projectile duplication was observed in that single-reflection run.
 - **Exact reflected arrow speed in live flight**: the default multiplier preserves the original speed by construction and is unit-tested (`ParryRules.reflectedArrowSpeed`); the speed of a reflected arrow in a live server run was not measured, only the stored damage bonus (+2) was observed (5 → 7 damage).
-- **Dummy difficulty persistence across save/reload** and **dummy behaviour for tridents or other non-arrow projectiles** were not run on the server; the NBT save/load and the arrow-only filter exist in code.
+- **Dummy difficulty/mode/target persistence across save/reload** and **dummy behaviour for tridents or other non-arrow projectiles** were not run on the server; the NBT save/load and the arrow-only filter exist in code.
 
 ---
 
@@ -512,8 +716,9 @@ This section states exactly what was and was not verified.
 - **The perfect-parry window is measured from the tick the shield starts rising**, including the vanilla 5-tick shield warm-up. This means a hit landing 1–4 ticks after raising the shield can be a Perfect Parry even though vanilla would not yet block it. This is intentional (a parry is rewarded for being early), but in very short windows (e.g. Hard dummy) an ordinary block only starts once the vanilla warm-up has passed.
 - **Only arrows are reflected.** Tridents, snowballs, eggs, potions, fireballs and other projectiles are handled as ordinary (vanilla) shield blocks.
 - **`shieldSpamThreshold` minimum is 2.** Config values below 2 are clamped up, so setting the threshold to 0 or 1 does not disable the penalty; use `shieldPenaltyMultiplier = 0` (no cooldown applied) to turn the penalty off.
-- **Stunned prevents all actions.** While the Stunned effect is active a player cannot attack, use items/blocks/entities, raise a shield, break blocks, move horizontally or jump. Gravity still applies. The effect can be given with `/pp effect give`. The effect icon is a placeholder texture.
-- **The dummy is a testing tool.** It never fights back, never dies, never loses shield durability and is not balanced for survival gameplay.
+- **Stunned prevents all actions.** While the Stunned effect is active a player cannot attack, use items/blocks/entities, raise a shield, break blocks, move horizontally or jump. Gravity still applies. The effect can be given with `/pp effect give`. The effect icon is the swirl-and-stars artwork supplied as a reference, recreated as a 32×32 texture.
+- **The dummy is a testing tool.** It can fight, chase and attack, but it never dies, never loses shield durability, has fixed equipment tiers and is not balanced for survival gameplay.
+- **Mace shield break uses the defender's remaining shield durability** at the moment the blocked mace hit is processed. The disable is deferred to the end of the same server tick so vanilla still blocks the triggering hit. Dummies follow the same formula using their (undamaged) shield durability.
 - **Log line on startup:** `No data fixer registered for perfect_parry:parry_dummy` appears as an ERROR in the log. It is the standard harmless Fabric/vanilla notice for a custom entity and can be ignored.
 - **Config screen is optional.** Without Cloth Config and Mod Menu the config is edited through `config/perfect_parry.json` only.
 - **Cover artwork is not open source.** GPL-3.0 covers the mod code only. The cover image (`assets/cover.png`) and the mod icon remain separately copyrighted by Foxen Studio, all rights reserved, and are not licensed under GPL-3.0.
@@ -523,17 +728,15 @@ This section states exactly what was and was not verified.
 
 ## Roadmap
 
-Planned milestones. None of these are implemented in 0.1.0; they are listed to show direction, not as promises.
+Planned milestones. They are listed to show direction, not as promises.
 
-- **0.1.x — hardening after the first release**
+- **0.2.x — hardening**
   - Test with a real game client and two or more players on a dedicated server with variable latency.
-  - Verify the Cloth Config screen and the action bar feedback visually.
-  - Fix issues found in real play and tune the default values from play-testing data.
-- **0.2 — planned**
-  - Play-testing driven balance changes and any fixes that need a config or mechanic change.
-  - Contribution guidelines, if external contributions are accepted.
+  - Verify the Cloth Config screen, the new Stunned icon and the combat sounds visually.
+  - Exercise the mace shield break and the dummy combat modes in live play and tune the defaults.
 - **Later / under consideration** (not started, not promised)
-  - Spears and other weapon interactions (explicitly out of scope for 0.1.0).
+  - Spears and other weapon interactions (explicitly out of scope).
+  - Contribution guidelines, if external contributions are accepted.
   - Optional settings for mob attackers and additional feedback channels, only if play-testing shows a need.
 
 ---

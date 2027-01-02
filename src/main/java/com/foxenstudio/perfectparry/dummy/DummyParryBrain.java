@@ -12,21 +12,19 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 
 /**
- * Server-side "brain" of the testing dummy.
+ * Server-side combat brain of the testing dummy.
  *
- * <p>It has no learning and no randomness. It raises its vanilla shield when it detects a threat:</p>
- * <ul>
- *     <li>Melee: a player within reach who is looking at the dummy. The guard goes up when the player
- *     is about to be able to hit, so the parry window starts at that moment.</li>
- *     <li>Projectile: an arrow flying directly at the dummy that will arrive within the dummy's
- *     difficulty-scaled parry window.</li>
- * </ul>
- * <p>The guard is lowered after {@link ParryDummyEntity#SHIELD_LOWER_DELAY_TICKS} ticks without a
- * threat. Looking away for a moment therefore resets the guard and starts a fresh parry window.</p>
+ * <p>Shield parrying works exactly like for a player: the brain only decides when to raise and
+ * lower the shield and whether to swing at the target; a hit is resolved by the shared
+ * {@link ParryService}.</p>
  *
- * <p>The brain only decides when to raise or lower the shield. Whether a hit is a Perfect Parry or an
- * ordinary block is decided by the shared {@link com.foxenstudio.perfectparry.parry.ParryService},
- * exactly like for a player.</p>
+ * <p>Shield behaviour (defensive, balanced and defensive training): the guard goes up when a player
+ * within melee range is looking at the dummy, or when an arrow will arrive within the dummy's
+ * difficulty-scaled parry window. The guard lowers after {@link ParryDummyEntity#SHIELD_LOWER_DELAY_TICKS}
+ * ticks without a threat.</p>
+ *
+ * <p>Attack behaviour: aggressive, balanced and training modes chase the target and swing with the
+ * configured cooldown. Training swings are fully animated but deal no damage.</p>
  */
 public final class DummyParryBrain {
     /** Slightly above the vanilla 3.0 block melee reach so the guard goes up just before a hit is possible. */
@@ -34,22 +32,30 @@ public final class DummyParryBrain {
     private static final double MELEE_LOOK_DOT = 0.8;
     private static final double ARROW_SCAN_RANGE = 16.0;
     private static final double ARROW_AIM_DOT = 0.985;
-    private static final double FACE_RANGE = 16.0;
+    /** Distance at which the dummy stops walking toward its target before attacking. */
+    private static final double APPROACH_DISTANCE = 2.6;
+    private static final double CHASE_SPEED = 1.0;
+    private static final double DEFENSIVE_SPEED = 0.8;
 
     private DummyParryBrain() {
     }
 
     public static void tick(ParryDummyEntity dummy, ServerWorld world) {
         ParryConfig config = ParryConfigManager.get();
-        int window = dummy.getDifficulty().adjustWindow(config.parryWindowTicks);
+        DummyMode mode = dummy.getMode();
+        PlayerEntity target = dummy.resolveTarget(world, config.dummyAggroRange);
 
-        PlayerEntity nearest = findNearestPlayer(dummy, world);
-        if (nearest != null) {
-            face(dummy, nearest);
+        if (target != null) {
+            face(dummy, target);
         }
 
-        boolean threat = isMeleeThreat(dummy, world) || isArrowIncoming(dummy, world, window);
+        boolean shieldAllowed = mode == DummyMode.DEFENSIVE
+                || mode == DummyMode.BALANCED
+                || (mode == DummyMode.TRAINING && !dummy.isTrainingAggressive());
+        boolean shieldUsable = shieldAllowed && !dummy.isShieldDisabled();
+        int window = dummy.getDifficulty().adjustWindow(config.parryWindowTicks);
 
+        boolean threat = shieldUsable && (isMeleeThreat(dummy, world) || isArrowIncoming(dummy, world, window));
         if (threat) {
             dummy.setShieldIdleTicks(0);
             if (!dummy.isGuardRaised()) {
@@ -57,27 +63,39 @@ public final class DummyParryBrain {
             }
         } else if (dummy.isGuardRaised()) {
             dummy.setShieldIdleTicks(dummy.getShieldIdleTicks() + 1);
-            if (dummy.getShieldIdleTicks() >= ParryDummyEntity.SHIELD_LOWER_DELAY_TICKS) {
+            if (!shieldAllowed || dummy.getShieldIdleTicks() >= ParryDummyEntity.SHIELD_LOWER_DELAY_TICKS) {
                 dummy.stopShieldGuard();
+            }
+        }
+
+        boolean combatActive = config.dummyAiEnabled && target != null && mode != DummyMode.PASSIVE;
+        if (!combatActive) {
+            dummy.getNavigation().stop();
+        } else {
+            double distance = dummy.distanceTo(target);
+            boolean attacks = mode == DummyMode.AGGRESSIVE || mode == DummyMode.BALANCED
+                    || mode == DummyMode.TRAINING;
+            if (attacks) {
+                if (distance > APPROACH_DISTANCE) {
+                    dummy.getNavigation().startMovingTo(target, CHASE_SPEED);
+                } else {
+                    dummy.getNavigation().stop();
+                }
+                if (dummy.canReach(target) && dummy.getAttackCooldown() <= 0) {
+                    dummy.performAttack(target, config, mode == DummyMode.TRAINING);
+                }
+            } else {
+                // Defensive: keep some distance but stay close enough to be attacked.
+                if (distance > 4.0) {
+                    dummy.getNavigation().startMovingTo(target, DEFENSIVE_SPEED);
+                } else {
+                    dummy.getNavigation().stop();
+                }
             }
         }
 
         // Track the dummy's shield state exactly like the server tick does for players.
         ParryService.syncShieldState(dummy, world.getTime());
-    }
-
-    private static PlayerEntity findNearestPlayer(ParryDummyEntity dummy, ServerWorld world) {
-        PlayerEntity nearest = null;
-        double best = Double.MAX_VALUE;
-        for (PlayerEntity player : world.getEntitiesByClass(PlayerEntity.class,
-                dummy.getBoundingBox().expand(FACE_RANGE), p -> p.isAlive() && !p.isSpectator())) {
-            double distance = player.squaredDistanceTo(dummy);
-            if (distance < best) {
-                best = distance;
-                nearest = player;
-            }
-        }
-        return nearest;
     }
 
     private static void face(ParryDummyEntity dummy, PlayerEntity player) {

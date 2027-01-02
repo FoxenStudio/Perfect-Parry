@@ -10,8 +10,8 @@ import net.minecraft.entity.effect.StatusEffectCategory;
  * returns to normal as soon as the effect ends.
  */
 public class StunnedEffect extends StatusEffect {
-    /** Placeholder icon tint color (the icon itself is a placeholder texture). */
-    public static final int COLOR = 0x7A5C3E;
+    /** Icon tint color matching the supplied swirl-and-stars artwork (light grey/white). */
+    public static final int COLOR = 0xE6E6E6;
 
     public StunnedEffect() {
         super(StatusEffectCategory.HARMFUL, COLOR);

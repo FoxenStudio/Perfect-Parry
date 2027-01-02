@@ -1,6 +1,7 @@
 package com.foxenstudio.perfectparry.stun;
 
 import com.foxenstudio.perfectparry.effect.ModStatusEffects;
+import com.foxenstudio.perfectparry.sound.CombatSounds;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 
@@ -20,6 +21,7 @@ public final class StunManager {
             return;
         }
         entity.addStatusEffect(new StatusEffectInstance(ModStatusEffects.STUNNED, ticks, 0, false, true, true));
+        CombatSounds.playStun(entity);
     }
 
     public static boolean isStunned(LivingEntity entity) {
